@@ -1,0 +1,1051 @@
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/ablation_0.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/ablation_0.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (22 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · grid: - variant: ['Baseline (All Estimators)', 'Without lgb', 'Without xgb', 'Without cb', 'Without krr', 'Without enet']… · runs (score=0.6651746005531776) · 0 check error(s), 0 warning(s)
+  running ablation_0.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/ablation_1.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/ablation_1.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (19 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · grid: - variant: ['Full Baseline (Decomp + OHE + LassoCV Positive)', 'Ablation 1 (Without Decomposition Features)', 'Ablation 2 (Meta-Learner: RidgeCV instead of LassoCV Positive)', 'Ablation 3 (Without One-Hot Encoding in Linear Preprocessor)']… · runs (score=0.6688667002089561) · 0 check error(s), 0 warning(s)
+  running ablation_1.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/ablation_2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/ablation_2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (19 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · grid: - variant: ['Baseline', 'Tree Models without Decomposition', 'Meta-Learner Passthrough True', 'Linear Preprocessor StandardScaler']… · runs (score=0.6677738527812946) · 0 check error(s), 0 warning(s)
+  running ablation_2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/ablation_3.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/ablation_3.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (19 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · grid: - variant: ['Baseline (Full Ensemble: Hybrid + All Decomps @ 10)', 'Ablation 1 (Without Random Projections: PCA/TSVD/ICA only)', 'Ablation 2 (Tree Models Only: LGB + XGB + CB)', 'Ablation 3 (Low Decomposition Capacity: n_components=4)']… · runs (score=0.6687317915725784) · 0 check error(s), 0 warning(s)
+  running ablation_3.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train0.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train0.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (19 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6651746005531776) · 0 check error(s), 0 warning(s)
+  running train0.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train0_improve0.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train0_improve0.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (19 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6648421460505141) · 0 check error(s), 0 warning(s)
+  running train0_improve0.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train0_improve1.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train0_improve1.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (18 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6623521505674386) · 0 check error(s), 0 warning(s)
+  running train0_improve1.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train0_improve2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train0_improve2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (17 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · RUN FAILED · 0 check error(s), 0 warning(s)
+    | The plan builds but FAILS WHEN RUN on real data. This is not a contract problem -- the graph is fine and the static checks pass. Something in your own code breaks once rows flow through it (a column that is never created, an index built against the wrong frame, a value that is not the type the next call expects). Read the traceback, find the line in YOUR code, and fix the logic:
+    | ```
+    | exit code 1:
+    | a_ops/_evaluation.py", line 524, in evaluate
+    |     return _Evaluator(mode=mode, environment=environment, callbacks=callbacks).run(
+    |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+    |         data_op
+    |         ^^^^^^^
+    |     )
+    |     ^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 345, in run
+    |     return super().run(data_op)
+    |            ~~~~~~~~~~~^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 231, in run
+    |     step()
+    |     ~~~~^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 213, in step
+    |     new_top = top.generator.send(last_result)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 383, in handle_data_op
+    |     result = yield from self._eval_data_op(data_op)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 398, in _eval_data_op
+    |     return (yield from super().handle_data_op(data_op))
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 268, in handle_data_op
+    |     return self.compute_result(data_op, evaluated_attributes)
+    |            ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 423, in compute_result
+    |     return data_op._skrub_impl.compute(
+    |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+    |         SimpleNamespace(**evaluated_attributes),
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |         mode=self.mode,
+    |         ^^^^^^^^^^^^^^^
+    |         environment=self.environment,
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_data_ops.py", line 1823, in compute
+    |     return method(*e.args, **e.kwargs)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/pandas/core/generic.py", line 6541, in astype
+    |     new_data = self._mgr.astype(dtype=dtype, errors=errors)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/pandas/core/internals/managers.py", line 611, in astype
+    |     return self.apply("astype", dtype=dtype, errors=errors)
+    |            ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/pandas/core/internals/managers.py", line 442, in apply
+    |     applied = getattr(b, f)(**kwargs)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/pandas/core/internals/blocks.py", line 607, in astype
+    |     new_values = astype_array_safe(values, dtype, errors=errors)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/pandas/core/dtypes/astype.py", line 240, in astype_array_safe
+    |     new_values = astype_array(values, dtype, copy=copy)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/pandas/core/dtypes/astype.py", line 182, in astype_array
+    |     values = values.astype(dtype, copy=copy)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/pandas/core/arrays/string_arrow.py", line 334, in astype
+    |     return self.to_numpy(dtype=dtype, na_value=np.nan)
+    |            ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/pandas/core/arrays/arrow/array.py", line 1717, in to_numpy
+    |     result = result.astype(dtype, copy=False)
+    | ValueError: could not convert string to float: 'z'
+    | Evaluation of node <CallMethod 'astype'> failed. See above for full traceback. This node was defined here:
+    |       File "/home/tim/mle-trajectories/mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train0_improve2.py", line 200, in <module>
+    |         features = X_encoded[X.columns].astype(np.float32)
+    | ```
+  repair round 1 …
+    plan builds (18 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6650991985381207) · 0 check error(s), 0 warning(s)
+  running train0_improve2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train0_improve3.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train0_improve3.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (18 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6601438668213302) · 0 check error(s), 0 warning(s)
+  running train0_improve3.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train0_improve4.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train0_improve4.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (18 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6656224729872102) · 0 check error(s), 0 warning(s)
+  running train0_improve4.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train1.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train1.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (14 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6650991985381207) · 0 check error(s), 0 warning(s)
+  running train1.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train1_improve0.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train1_improve0.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (14 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6694375309947317) · 0 check error(s), 0 warning(s)
+  running train1_improve0.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train1_improve1.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train1_improve1.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (15 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6649266232310971) · 0 check error(s), 0 warning(s)
+  running train1_improve1.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train1_improve2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train1_improve2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (17 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6640516204578766) · 0 check error(s), 0 warning(s)
+  running train1_improve2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train1_improve3.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train1_improve3.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (15 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6677738527812946) · 0 check error(s), 0 warning(s)
+  running train1_improve3.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train1_improve4.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train1_improve4.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (6 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6624329882468949) · 0 check error(s), 0 warning(s)
+  running train1_improve4.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (15 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6677738527812946) · 0 check error(s), 0 warning(s)
+  running train2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train2_improve0.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train2_improve0.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (26 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6687127568518123) · 0 check error(s), 0 warning(s)
+  running train2_improve0.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train2_improve1.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train2_improve1.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (40 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6651466717372004) · 0 check error(s), 0 warning(s)
+  running train2_improve1.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train2_improve2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train2_improve2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (28 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · 2 check error(s), 3 warning(s)
+    | Static checks failed:
+    | - line 349: the model is fitted on a TRANSFORMED target while the score is computed against the mark_as_y node, so the predictions end up in the wrong domain. Either mark the transformed target directly, or map the predictions back with `pred.skb.apply_func(inverse, skrub.eval_mode())` returning the input unchanged in "fit" mode (guide section 8).
+    | - line 358: the model is fitted on a TRANSFORMED target while the score is computed against the mark_as_y node, so the predictions end up in the wrong domain. Either mark the transformed target directly, or map the predictions back with `pred.skb.apply_func(inverse, skrub.eval_mode())` returning the input unchanged in "fit" mode (guide section 8).
+    | 
+    | Warnings (fix if they are real, ignore if intentional):
+    | - line 145: for train_idx, val_idx in inner_cv.split( -- the manual fold loop must be removed -- skrub re-runs the whole recorded plan per fold.
+    | - line 148: .iloc[train_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+    | - line 149: .iloc[val_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+  repair round 1 …
+    plan builds (29 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6565057557438643) · 0 check error(s), 1 warning(s)
+  running train2_improve2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train2_improve3.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train2_improve3.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (44 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.663482920982986) · 0 check error(s), 0 warning(s)
+  running train2_improve3.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train2_improve4.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train2_improve4.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (51 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · 2 check error(s), 3 warning(s)
+    | Static checks failed:
+    | - line 311: the model is fitted on a TRANSFORMED target while the score is computed against the mark_as_y node, so the predictions end up in the wrong domain. Either mark the transformed target directly, or map the predictions back with `pred.skb.apply_func(inverse, skrub.eval_mode())` returning the input unchanged in "fit" mode (guide section 8).
+    | - line 358: the model is fitted on a TRANSFORMED target while the score is computed against the mark_as_y node, so the predictions end up in the wrong domain. Either mark the transformed target directly, or map the predictions back with `pred.skb.apply_func(inverse, skrub.eval_mode())` returning the input unchanged in "fit" mode (guide section 8).
+    | 
+    | Warnings (fix if they are real, ignore if intentional):
+    | - line 91: for train_idx, val_idx in cv.split( -- the manual fold loop must be removed -- skrub re-runs the whole recorded plan per fold.
+    | - line 92: .iloc[train_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+    | - line 93: .iloc[val_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+  repair round 1 …
+    plan builds (51 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.656803182135292) · 0 check error(s), 0 warning(s)
+  running train2_improve4.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train3.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train3.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (15 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6677738527812946) · 0 check error(s), 0 warning(s)
+  running train3.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train3_improve0.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train3_improve0.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (16 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.665781603705693) · 0 check error(s), 0 warning(s)
+  running train3_improve0.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train3_improve1.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train3_improve1.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (15 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6645652239811966) · 0 check error(s), 0 warning(s)
+  running train3_improve1.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train3_improve2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train3_improve2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (15 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6654605664126829) · 0 check error(s), 0 warning(s)
+  running train3_improve2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train3_improve3.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train3_improve3.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (16 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6651448289702296) · 0 check error(s), 0 warning(s)
+  running train3_improve3.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train3_improve4.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train3_improve4.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (16 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6657156555604316) · 0 check error(s), 0 warning(s)
+  running train3_improve4.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/1/train4.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train4.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (14 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · RUN FAILED · 0 check error(s), 0 warning(s)
+    | The plan builds but FAILS WHEN RUN on real data. This is not a contract problem -- the graph is fine and the static checks pass. Something in your own code breaks once rows flow through it (a column that is never created, an index built against the wrong frame, a value that is not the type the next call expects). Read the traceback, find the line in YOUR code, and fix the logic:
+    | ```
+    | exit code 1:
+    | e-packages/skrub/_data_ops/_evaluation.py", line 524, in evaluate
+    |     return _Evaluator(mode=mode, environment=environment, callbacks=callbacks).run(
+    |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+    |         data_op
+    |         ^^^^^^^
+    |     )
+    |     ^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 345, in run
+    |     return super().run(data_op)
+    |            ~~~~~~~~~~~^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 231, in run
+    |     step()
+    |     ~~~~^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 213, in step
+    |     new_top = top.generator.send(last_result)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 383, in handle_data_op
+    |     result = yield from self._eval_data_op(data_op)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 398, in _eval_data_op
+    |     return (yield from super().handle_data_op(data_op))
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 268, in handle_data_op
+    |     return self.compute_result(data_op, evaluated_attributes)
+    |            ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 423, in compute_result
+    |     return data_op._skrub_impl.compute(
+    |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+    |         SimpleNamespace(**evaluated_attributes),
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |         mode=self.mode,
+    |         ^^^^^^^^^^^^^^^
+    |         environment=self.environment,
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_data_ops.py", line 1823, in compute
+    |     return method(*e.args, **e.kwargs)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/pandas/core/generic.py", line 6541, in astype
+    |     new_data = self._mgr.astype(dtype=dtype, errors=errors)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/pandas/core/internals/managers.py", line 611, in astype
+    |     return self.apply("astype", dtype=dtype, errors=errors)
+    |            ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/pandas/core/internals/managers.py", line 442, in apply
+    |     applied = getattr(b, f)(**kwargs)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/pandas/core/internals/blocks.py", line 607, in astype
+    |     new_values = astype_array_safe(values, dtype, errors=errors)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/pandas/core/dtypes/astype.py", line 240, in astype_array_safe
+    |     new_values = astype_array(values, dtype, copy=copy)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/pandas/core/dtypes/astype.py", line 182, in astype_array
+    |     values = values.astype(dtype, copy=copy)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/pandas/core/arrays/string_arrow.py", line 334, in astype
+    |     return self.to_numpy(dtype=dtype, na_value=np.nan)
+    |            ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/pandas/core/arrays/arrow/array.py", line 1717, in to_numpy
+    |     result = result.astype(dtype, copy=False)
+    | ValueError: could not convert string to float: 'z'
+    | Evaluation of node <CallMethod 'astype'> failed. See above for full traceback. This node was defined here:
+    |       File "/home/tim/mle-trajectories/mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train4.py", line 195, in <module>
+    |         features = features.astype(np.float32)
+    | ```
+  repair round 1 …
+    plan builds (16 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6677738527812946) · 0 check error(s), 0 warning(s)
+  running train4.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/ablation_0_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/ablation_0_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (34 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · grid: - variant: ['Full Ensemble (Baseline)', 'Ablation 1 (CatBoost Only - Disabling XGBoost)', 'Ablation 2 (XGBoost Only - Disabling CatBoost)']… · runs (score=0.658494447556685) · 0 check error(s), 0 warning(s)
+  running ablation_0_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/ablation_1_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/ablation_1_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (108 nodes) · cv=KFold(n_splits=5, random_state=42, shuffle=True) · grid: - variant: ['Baseline (Full Pipeline with Log Transform, Feature Eng, NNLS)', 'Ablation 1 (Without Log Target Transform)', 'Ablation 2 (Without Row Aggregations & Zero-Variance Filtering)', 'Ablation 3 (Without NNLS Optimization / Uniform Average Blend)']… · 2 check error(s), 1 warning(s)
+    | Static checks failed:
+    | - line 335: the model is fitted on a TRANSFORMED target while the score is computed against the mark_as_y node, so the predictions end up in the wrong domain. Either mark the transformed target directly, or map the predictions back with `pred.skb.apply_func(inverse, skrub.eval_mode())` returning the input unchanged in "fit" mode (guide section 8).
+    | - line 356: the model is fitted on a TRANSFORMED target while the score is computed against the mark_as_y node, so the predictions end up in the wrong domain. Either mark the transformed target directly, or map the predictions back with `pred.skb.apply_func(inverse, skrub.eval_mode())` returning the input unchanged in "fit" mode (guide section 8).
+    | 
+    | Warnings (fix if they are real, ignore if intentional):
+    | - line 255: apply_func(shuffled_positions) wraps your own function into ONE opaque plan node -- if its body is pandas (filtering, assignment, value_counts/isin, arithmetic), write it as recorded ops instead so each step is its own node (guide section 4).
+  repair round 1 …
+    plan builds (117 nodes) · cv=KFold(n_splits=5, random_state=42, shuffle=True) · grid: - variant: ['Baseline (Full Pipeline with Log Transform, Feature Eng, NNLS)', 'Ablation 1 (Without Log Target Transform)', 'Ablation 2 (Without Row Aggregations & Zero-Variance Filtering)', 'Ablation 3 (Without NNLS Optimization / Uniform Average Blend)']… · runs (score=0.5643025926746097) · 0 check error(s), 0 warning(s)
+  running ablation_1_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/ablation_2_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/ablation_2_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (160 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · grid: - variant: ['Baseline (Full Manifold: SVD + NMF + KMeans)', 'Ablation 1 (Without SVD & NMF Features)', 'Ablation 2 (Without KMeans Cluster Distances)', 'Ablation 3 (Without Any Geometric/Latent Features)']… · runs (score=0.658788615912623) · 0 check error(s), 0 warning(s)
+  running ablation_2_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/ablation_3_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/ablation_3_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (235 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · grid: - variant: ['Full Baseline (All Components Enabled)', 'Ablation 1 (Without Feature Hygiene)', 'Ablation 2 (Without Freq & OOF Target Encodings)', 'Ablation 3 (Without Multi-View Decompositions)']… · 1 check error(s), 1 warning(s)
+    | Static checks failed:
+    | - line 234: .skb.concat takes a LIST of others: a.skb.concat([b], axis=1).
+    | 
+    | Warnings (fix if they are real, ignore if intentional):
+    | - line 77: for tr, val in splitter.split( -- the manual fold loop must be removed -- skrub re-runs the whole recorded plan per fold.
+  repair round 1 …
+    plan builds (235 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · grid: - variant: ['Full Baseline (All Components Enabled)', 'Ablation 1 (Without Feature Hygiene)', 'Ablation 2 (Without Freq & OOF Target Encodings)', 'Ablation 3 (Without Multi-View Decompositions)']… · runs (score=0.6588012732829697) · 0 check error(s), 1 warning(s)
+  running ablation_3_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train0_improve0_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_improve0_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (60 nodes) · cv=KFold(n_splits=5, random_state=42, shuffle=True) · runs (score=0.5537816216214089) · 0 check error(s), 2 warning(s)
+  running train0_improve0_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train0_improve1_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_improve1_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (28 nodes) · cv=KFold(n_splits=5, random_state=42, shuffle=True) · 1 check error(s), 3 warning(s)
+    | Static checks failed:
+    | - line 88: mark_as_X() carries no cv= -- the CV splitter must be passed here, the only place it can live.
+    | 
+    | Warnings (fix if they are real, ignore if intentional):
+    | - line 184: for fold, (train_idx, val_idx) in enumerate(cv.split( -- the manual fold loop must be removed -- skrub re-runs the whole recorded plan per fold.
+    | - line 186: .iloc[train_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+    | - line 187: .iloc[val_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+  repair round 1 …
+    plan builds (28 nodes) · cv=KFold(n_splits=5, random_state=42, shuffle=True) · runs (score=0.564037967349752) · 0 check error(s), 1 warning(s)
+  running train0_improve1_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train0_improve2_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_improve2_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan build FAILED · 1 check error(s), 2 warning(s)
+    | Static checks failed:
+    | - line 361: mark_as_X() carries no cv= -- the CV splitter must be passed here, the only place it can live.
+    | 
+    | Building the plan failed (imported with eager_data_ops=False, no data read):
+    | ```
+    | Traceback (most recent call last):
+    |   File "/home/tim/mle-trajectories/tools/skrubify/_validate_child.py", line 98, in main
+    |     ns = runpy.run_path(str(path), run_name="__skrubify_validate__")
+    |   File "<frozen runpy>", line 287, in run_path
+    |   File "<frozen runpy>", line 98, in _run_module_code
+    |   File "<frozen runpy>", line 88, in _run_code
+    |   File "/home/tim/mle-trajectories/mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_improve2_sol2.py", line 364, in <module>
+    |     inner_predictions = base_prediction_plan(inner_X, inner_y, inner_seed)
+    |   File "/home/tim/mle-trajectories/mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_improve2_sol2.py", line 218, in base_prediction_plan
+    |     BinaryComponents(GaussianRandomProjection(random_state=42), "grp"),
+    |                      ^^^^^^^^^^^^^^^^^^^^^^^^
+    | NameError: name 'GaussianRandomProjection' is not defined
+    | ```
+    | 
+    | Warnings (fix if they are real, ignore if intentional):
+    | - line 318: for fold, (train, val) in enumerate(inner_cv.split( -- the manual fold loop must be removed -- skrub re-runs the whole recorded plan per fold.
+    | - line 357: apply_func(outer_fold_seed) wraps your own function into ONE opaque plan node -- if its body is pandas (filtering, assignment, value_counts/isin, arithmetic), write it as recorded ops instead so each step is its own node (guide section 4).
+  repair round 1 …
+    plan builds (68 nodes) · cv=KFold(n_splits=5, random_state=42, shuffle=True) · RUN FAILED · 0 check error(s), 1 warning(s)
+    | The plan builds but FAILS WHEN RUN on real data. This is not a contract problem -- the graph is fine and the static checks pass. Something in your own code breaks once rows flow through it (a column that is never created, an index built against the wrong frame, a value that is not the type the next call expects). Read the traceback, find the line in YOUR code, and fix the logic:
+    | ```
+    | exit code 1:
+    | ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/model_selection/_search.py", line 1030, in evaluate_candidates
+    |     _warn_or_raise_about_fit_failures(out, self.error_score)
+    |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/model_selection/_validation.py", line 479, in _warn_or_raise_about_fit_failures
+    |     raise ValueError(all_fits_failed_message)
+    | ValueError: 
+    | All the 5 fits failed.
+    | It is very likely that your model is misconfigured.
+    | You can try to debug the error by setting error_score='raise'.
+    | 
+    | Below are more details about the failures:
+    | --------------------------------------------------------------------------------
+    | 5 fits failed with the following error:
+    | Traceback (most recent call last):
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/model_selection/_validation.py", line 833, in _fit_and_score
+    |     estimator.fit(X_train, y_train, **fit_params)
+    |     ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_estimator.py", line 336, in f
+    |     result = self._eval_in_mode(name, *args, **kwargs)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_estimator.py", line 891, in _eval_in_mode
+    |     result = evaluate(self.data_op, mode, self._get_env(X, y), clear=True)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 524, in evaluate
+    |     return _Evaluator(mode=mode, environment=environment, callbacks=callbacks).run(
+    |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+    |         data_op
+    |         ^^^^^^^
+    |     )
+    |     ^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 345, in run
+    |     return super().run(data_op)
+    |            ~~~~~~~~~~~^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 231, in run
+    |     step()
+    |     ~~~~^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 213, in step
+    |     new_top = top.generator.send(last_result)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 383, in handle_data_op
+    |     result = yield from self._eval_data_op(data_op)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 396, in _eval_data_op
+    |     yield from impl.eval(mode=self.mode, environment=self.environment)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_data_ops.py", line 1569, in eval
+    |     self.estimator_, result, self.estimator_id_ = _MEMORY.call_fitting_method(
+    |                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+    |         self.estimator_, method_name, args, kwargs, no_cache=no_cache
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_caching.py", line 134, in call_fitting_method
+    |     result = getattr(estimator, method_name)(*args, **kwargs)
+    |   File "/home/tim/mle-trajectories/mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_improve2_sol2.py", line 310, in fit
+    |     estimator = inner_predictions.skb.make_estimator()
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    | AttributeError: 'SkrubNamespace' object has no attribute 'make_estimator'
+    | Evaluation of node <Apply OOFBlend> failed. See above for full traceback. This node was defined here:
+    |       File "/home/tim/mle-trajectories/mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_improve2_sol2.py", line 375, in <module>
+    |         pred = outer_predictions.skb.apply(
+    | ```
+    | 
+    | Warnings (fix if they are real, ignore if intentional):
+    | - line 309: for fold, (train, val) in enumerate(inner_cv.split( -- the manual fold loop must be removed -- skrub re-runs the whole recorded plan per fold.
+  repair round 2 …
+    plan builds (68 nodes) · cv=KFold(n_splits=5, random_state=42, shuffle=True) · 1 check error(s), 0 warning(s)
+    kept train0_improve2_sol2.attempt0.py
+    kept train0_improve2_sol2.attempt1.py
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train0_improve3_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_improve3_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (100 nodes) · cv=KFold(n_splits=5, random_state=42, shuffle=True) · 1 check error(s), 7 warning(s)
+    | Static checks failed:
+    | - line 334: mark_as_X() carries no cv= -- the CV splitter must be passed here, the only place it can live.
+    | 
+    | Warnings (fix if they are real, ignore if intentional):
+    | - line 328: for fold, (train_idx, val_idx) in enumerate(inner_cv.split( -- the manual fold loop must be removed -- skrub re-runs the whole recorded plan per fold.
+    | - line 334: .iloc[train_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+    | - line 336: .iloc[train_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+    | - line 342: .iloc[train_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+    | - line 342: .iloc[train_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+    | - line 344: .iloc[val_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+    | - line 407: apply_func(shuffled_positions) wraps your own function into ONE opaque plan node -- if its body is pandas (filtering, assignment, value_counts/isin, arithmetic), write it as recorded ops instead so each step is its own node (guide section 4).
+  repair round 1 …
+    plan builds (102 nodes) · cv=KFold(n_splits=5, random_state=42, shuffle=True) · RUN FAILED · 0 check error(s), 1 warning(s)
+    | The plan builds but FAILS WHEN RUN on real data. This is not a contract problem -- the graph is fine and the static checks pass. Something in your own code breaks once rows flow through it (a column that is never created, an index built against the wrong frame, a value that is not the type the next call expects). Read the traceback, find the line in YOUR code, and fix the logic:
+    | ```
+    | exit code 1:
+    | py", line 479, in _warn_or_raise_about_fit_failures
+    |     raise ValueError(all_fits_failed_message)
+    | ValueError: 
+    | All the 5 fits failed.
+    | It is very likely that your model is misconfigured.
+    | You can try to debug the error by setting error_score='raise'.
+    | 
+    | Below are more details about the failures:
+    | --------------------------------------------------------------------------------
+    | 5 fits failed with the following error:
+    | Traceback (most recent call last):
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/model_selection/_validation.py", line 833, in _fit_and_score
+    |     estimator.fit(X_train, y_train, **fit_params)
+    |     ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_estimator.py", line 336, in f
+    |     result = self._eval_in_mode(name, *args, **kwargs)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_estimator.py", line 891, in _eval_in_mode
+    |     result = evaluate(self.data_op, mode, self._get_env(X, y), clear=True)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 524, in evaluate
+    |     return _Evaluator(mode=mode, environment=environment, callbacks=callbacks).run(
+    |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+    |         data_op
+    |         ^^^^^^^
+    |     )
+    |     ^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 345, in run
+    |     return super().run(data_op)
+    |            ~~~~~~~~~~~^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 231, in run
+    |     step()
+    |     ~~~~^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 213, in step
+    |     new_top = top.generator.send(last_result)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 383, in handle_data_op
+    |     result = yield from self._eval_data_op(data_op)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 396, in _eval_data_op
+    |     yield from impl.eval(mode=self.mode, environment=self.environment)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_data_ops.py", line 1569, in eval
+    |     self.estimator_, result, self.estimator_id_ = _MEMORY.call_fitting_method(
+    |                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+    |         self.estimator_, method_name, args, kwargs, no_cache=no_cache
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_caching.py", line 134, in call_fitting_method
+    |     result = getattr(estimator, method_name)(*args, **kwargs)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/utils/_set_output.py", line 316, in wrapped
+    |     data_to_wrap = f(self, X, *args, **kwargs)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/base.py", line 910, in fit_transform
+    |     return self.fit(X, y, **fit_params).transform(X)
+    |            ~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_improve3_sol2.py", line 343, in fit
+    |     estimator = inner_pred.skb.make_estimator()
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    | AttributeError: 'SkrubNamespace' object has no attribute 'make_estimator'
+    | Evaluation of node <Apply OOFBlendCalibration> failed. See above for full traceback. This node was defined here:
+    |       File "/home/tim/mle-trajectories/mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_improve3_sol2.py", line 424, in <module>
+    |         calibration = raw_features.skb.apply(OOFBlendCalibration(), y=y, no_wrap=True)
+    | ```
+    | 
+    | Warnings (fix if they are real, ignore if intentional):
+    | - line 328: for fold, (fit_rows, blend_rows) in enumerate(inner_cv.split( -- the manual fold loop must be removed -- skrub re-runs the whole recorded plan per fold.
+  repair round 2 …
+    plan builds (102 nodes) · cv=KFold(n_splits=5, random_state=42, shuffle=True) · runs (score=0.5630818860374819) · 0 check error(s), 1 warning(s)
+  running train0_improve3_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train0_improve4_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_improve4_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (165 nodes) · cv=KFold(n_splits=5, random_state=42, shuffle=True) · 1 check error(s), 9 warning(s)
+    | Static checks failed:
+    | - line 281: mark_as_X() carries no cv= -- the CV splitter must be passed here, the only place it can live.
+    | 
+    | Warnings (fix if they are real, ignore if intentional):
+    | - line 233: for fold, (train_idx, val_idx) in enumerate(inner_cv.split( -- the manual fold loop must be removed -- skrub re-runs the whole recorded plan per fold.
+    | - line 237: .iloc[train_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+    | - line 238: .iloc[train_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+    | - line 242: .iloc[val_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+    | - line 287: apply_func(cross_fitted_predictions) wraps your own function into ONE opaque plan node -- if its body is pandas (filtering, assignment, value_counts/isin, arithmetic), write it as recorded ops instead so each step is its own node (guide section 4).
+    | - line 222: apply_func(inverse_log_prediction) wraps your own function into ONE opaque plan node -- if its body is pandas (filtering, assignment, value_counts/isin, arithmetic), write it as recorded ops instead so each step is its own node (guide section 4).
+    | - line 223: apply_func(inverse_log_prediction) wraps your own function into ONE opaque plan node -- if its body is pandas (filtering, assignment, value_counts/isin, arithmetic), write it as recorded ops instead so each step is its own node (guide section 4).
+    | - line 224: apply_func(inverse_log_prediction) wraps your own function into ONE opaque plan node -- if its body is pandas (filtering, assignment, value_counts/isin, arithmetic), write it as recorded ops instead so each step is its own node (guide section 4).
+    | - line 225: apply_func(inverse_log_prediction) wraps your own function into ONE opaque plan node -- if its body is pandas (filtering, assignment, value_counts/isin, arithmetic), write it as recorded ops instead so each step is its own node (guide section 4).
+  repair round 1 …
+    plan builds (166 nodes) · cv=KFold(n_splits=5, random_state=42, shuffle=True) · RUN FAILED · 0 check error(s), 5 warning(s)
+    | The plan builds but FAILS WHEN RUN on real data. This is not a contract problem -- the graph is fine and the static checks pass. Something in your own code breaks once rows flow through it (a column that is never created, an index built against the wrong frame, a value that is not the type the next call expects). Read the traceback, find the line in YOUR code, and fix the logic:
+    | ```
+    | exit code 1:
+    | Traceback (most recent call last):
+    |   File "/home/tim/mle-trajectories/mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_improve4_sol2.py", line 302, in <module>
+    |     search = pred.skb.make_grid_search(
+    |         n_jobs=1, fitted=True, refit=False, scoring="r2"
+    |     )
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_skrub_namespace.py", line 124, in _checked
+    |     check_data_op(self._data_op)
+    |     ~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_data_ops.py", line 461, in checked_call
+    |     raise ValueError(conflicts["message"])
+    | ValueError: Only one node can be marked with `mark_as_X()`. 2 different objects were marked as X:
+    | first object that used `.mark_as_X()`:
+    | <X>
+    | second object that used `.mark_as_X()`:
+    | <X>
+    | ```
+    | 
+    | Warnings (fix if they are real, ignore if intentional):
+    | - line 287: apply_func(cross_fitted_predictions) wraps your own function into ONE opaque plan node -- if its body is pandas (filtering, assignment, value_counts/isin, arithmetic), write it as recorded ops instead so each step is its own node (guide section 4).
+    | - line 220: apply_func(inverse_log_prediction) wraps your own function into ONE opaque plan node -- if its body is pandas (filtering, assignment, value_counts/isin, arithmetic), write it as recorded ops instead so each step is its own node (guide section 4).
+    | - line 221: apply_func(inverse_log_prediction) wraps your own function into ONE opaque plan node -- if its body is pandas (filtering, assignment, value_counts/isin, arithmetic), write it as recorded ops instead so each step is its own node (guide section 4).
+    | - line 222: apply_func(inverse_log_prediction) wraps your own function into ONE opaque plan node -- if its body is pandas (filtering, assignment, value_counts/isin, arithmetic), write it as recorded ops instead so each step is its own node (guide section 4).
+    | - line 223: apply_func(inverse_log_prediction) wraps your own function into ONE opaque plan node -- if its body is pandas (filtering, assignment, value_counts/isin, arithmetic), write it as recorded ops instead so each step is its own node (guide section 4).
+  repair round 2 …
+    plan builds (95 nodes) · cv=KFold(n_splits=5, random_state=42, shuffle=True) · runs (score=0.5635332612282075) · 0 check error(s), 6 warning(s)
+  running train0_improve4_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train0_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (33 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6567492885181495) · 0 check error(s), 0 warning(s)
+  running train0_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train1_improve0_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train1_improve0_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (46 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6589816051876786) · 0 check error(s), 0 warning(s)
+  running train1_improve0_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train1_improve1_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train1_improve1_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (87 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6559397369341488) · 0 check error(s), 0 warning(s)
+  running train1_improve1_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train1_improve2_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train1_improve2_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (82 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6560924967523893) · 0 check error(s), 0 warning(s)
+  running train1_improve2_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train1_improve3_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train1_improve3_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (829 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6544171066443574) · 0 check error(s), 0 warning(s)
+  running train1_improve3_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train1_improve4_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train1_improve4_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (49 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6525160927020008) · 0 check error(s), 0 warning(s)
+  running train1_improve4_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train1_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train1_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (31 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6567492885181495) · 0 check error(s), 0 warning(s)
+  running train1_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train2_improve0_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train2_improve0_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (77 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6592372293739062) · 0 check error(s), 1 warning(s)
+  running train2_improve0_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train2_improve1_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train2_improve1_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (91 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6581155141969232) · 0 check error(s), 0 warning(s)
+  running train2_improve1_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train2_improve2_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train2_improve2_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (50 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6554289139156843) · 0 check error(s), 0 warning(s)
+  running train2_improve2_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train2_improve3_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train2_improve3_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (109 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6540678741605144) · 0 check error(s), 2 warning(s)
+  running train2_improve3_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train2_improve4_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train2_improve4_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (71 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6535013506183105) · 0 check error(s), 0 warning(s)
+  running train2_improve4_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train2_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train2_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (78 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6560924967523893) · 0 check error(s), 0 warning(s)
+  running train2_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train3_improve0_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train3_improve0_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (51 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6560405988610742) · 0 check error(s), 0 warning(s)
+  running train3_improve0_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train3_improve1_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train3_improve1_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (55 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6589732681480299) · 0 check error(s), 0 warning(s)
+  running train3_improve1_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train3_improve2_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train3_improve2_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (113 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6564341198197354) · 0 check error(s), 0 warning(s)
+  running train3_improve2_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train3_improve3_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train3_improve3_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (60 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6575220169831547) · 0 check error(s), 0 warning(s)
+  running train3_improve3_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train3_improve4_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train3_improve4_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (60 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · 2 check error(s), 4 warning(s)
+    | Static checks failed:
+    | - line 300: .skb.concat takes a LIST of others: a.skb.concat([b], axis=1).
+    | - line 301: .skb.concat takes a LIST of others: a.skb.concat([b], axis=1).
+    | 
+    | Warnings (fix if they are real, ignore if intentional):
+    | - line 104: for train_idx, val_idx in inner_cv.split( -- the manual fold loop must be removed -- skrub re-runs the whole recorded plan per fold.
+    | - line 105: .iloc[train_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+    | - line 105: .iloc[train_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+    | - line 106: .iloc[val_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+  repair round 1 …
+    plan builds (60 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6524722375954393) · 0 check error(s), 4 warning(s)
+  running train3_improve4_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train3_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train3_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (90 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6560924967523893) · 0 check error(s), 0 warning(s)
+  running train3_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/2/train4_sol2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train4_sol2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (55 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6589732681480299) · 0 check error(s), 0 warning(s)
+  running train4_sol2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/ensemble/ensemble0.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/ensemble/ensemble0.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (50 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6651721830755908) · 0 check error(s), 1 warning(s)
+  running ensemble0.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/ensemble/ensemble1.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/ensemble/ensemble1.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (44 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · 1 check error(s), 2 warning(s)
+    | Static checks failed:
+    | - line 321: the model is fitted on a TRANSFORMED target while the score is computed against the mark_as_y node, so the predictions end up in the wrong domain. Either mark the transformed target directly, or map the predictions back with `pred.skb.apply_func(inverse, skrub.eval_mode())` returning the input unchanged in "fit" mode (guide section 8).
+    | 
+    | Warnings (fix if they are real, ignore if intentional):
+    | - line 207: for fold, (train_idx, oof_idx) in enumerate(cv.split( -- the manual fold loop must be removed -- skrub re-runs the whole recorded plan per fold.
+    | - line 209: .iloc[train_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+  repair round 1 …
+    plan builds (44 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6618286384313772) · 0 check error(s), 1 warning(s)
+  running ensemble1.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/ensemble/ensemble2.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/ensemble/ensemble2.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (55 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · 1 check error(s), 2 warning(s)
+    | Static checks failed:
+    | - line 321: the model is fitted on a TRANSFORMED target while the score is computed against the mark_as_y node, so the predictions end up in the wrong domain. Either mark the transformed target directly, or map the predictions back with `pred.skb.apply_func(inverse, skrub.eval_mode())` returning the input unchanged in "fit" mode (guide section 8).
+    | 
+    | Warnings (fix if they are real, ignore if intentional):
+    | - line 203: for fold, (train_idx, holdout_idx) in enumerate(inner_cv.split( -- the manual fold loop must be removed -- skrub re-runs the whole recorded plan per fold.
+    | - line 208: .iloc[train_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+  repair round 1 …
+    plan builds (55 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · RUN FAILED · 0 check error(s), 1 warning(s)
+    | The plan builds but FAILS WHEN RUN on real data. This is not a contract problem -- the graph is fine and the static checks pass. Something in your own code breaks once rows flow through it (a column that is never created, an index built against the wrong frame, a value that is not the type the next call expects). Read the traceback, find the line in YOUR code, and fix the logic:
+    | ```
+    | exit code 1:
+    | ndexes/base.py", line 3641, in get_loc
+    |     return self._engine.get_loc(casted_key)
+    |            ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+    |   File "pandas/_libs/index.pyx", line 168, in pandas._libs.index.IndexEngine.get_loc
+    |   File "pandas/_libs/index.pyx", line 197, in pandas._libs.index.IndexEngine.get_loc
+    |   File "pandas/_libs/hashtable_class_helper.pxi", line 7668, in pandas._libs.hashtable.PyObjectHashTable.get_item
+    |   File "pandas/_libs/hashtable_class_helper.pxi", line 7676, in pandas._libs.hashtable.PyObjectHashTable.get_item
+    | KeyError: 'tree'
+    | 
+    | The above exception was the direct cause of the following exception:
+    | 
+    | Traceback (most recent call last):
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/model_selection/_validation.py", line 833, in _fit_and_score
+    |     estimator.fit(X_train, y_train, **fit_params)
+    |     ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_estimator.py", line 336, in f
+    |     result = self._eval_in_mode(name, *args, **kwargs)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_estimator.py", line 891, in _eval_in_mode
+    |     result = evaluate(self.data_op, mode, self._get_env(X, y), clear=True)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 524, in evaluate
+    |     return _Evaluator(mode=mode, environment=environment, callbacks=callbacks).run(
+    |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+    |         data_op
+    |         ^^^^^^^
+    |     )
+    |     ^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 345, in run
+    |     return super().run(data_op)
+    |            ~~~~~~~~~~~^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 231, in run
+    |     step()
+    |     ~~~~^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 213, in step
+    |     new_top = top.generator.send(last_result)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 383, in handle_data_op
+    |     result = yield from self._eval_data_op(data_op)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_evaluation.py", line 396, in _eval_data_op
+    |     yield from impl.eval(mode=self.mode, environment=self.environment)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_data_ops.py", line 1569, in eval
+    |     self.estimator_, result, self.estimator_id_ = _MEMORY.call_fitting_method(
+    |                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+    |         self.estimator_, method_name, args, kwargs, no_cache=no_cache
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_caching.py", line 134, in call_fitting_method
+    |     result = getattr(estimator, method_name)(*args, **kwargs)
+    |   File "/home/tim/mle-trajectories/mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/ensemble/ensemble2.py", line 196, in fit
+    |     tree = X["tree"]
+    |            ~^^^^^^^^
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/pandas/core/frame.py", line 4378, in __getitem__
+    |     indexer = self.columns.get_loc(key)
+    |   File "/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/pandas/core/indexes/base.py", line 3648, in get_loc
+    |     raise KeyError(key) from err
+    | KeyError: 'tree'
+    | Evaluation of node <Apply OOFStackedBlend> failed. See above for full traceback. This node was defined here:
+    |       File "/home/tim/mle-trajectories/mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/ensemble/ensemble2.py", line 329, in <module>
+    |         pred = features.skb.apply(OOFStackedBlend(), no_wrap=True, y=y)
+    | ```
+    | 
+    | Warnings (fix if they are real, ignore if intentional):
+    | - line 205: for fold, (inner_train, inner_holdout) in enumerate(inner_cv.split( -- the manual fold loop must be removed -- skrub re-runs the whole recorded plan per fold.
+  repair round 2 …
+    plan builds (58 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.664870620275473) · 0 check error(s), 1 warning(s)
+  running ensemble2.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/ensemble/ensemble3.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/ensemble/ensemble3.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (35 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · 1 check error(s), 1 warning(s)
+    | Static checks failed:
+    | - line 306: the model is fitted on a TRANSFORMED target while the score is computed against the mark_as_y node, so the predictions end up in the wrong domain. Either mark the transformed target directly, or map the predictions back with `pred.skb.apply_func(inverse, skrub.eval_mode())` returning the input unchanged in "fit" mode (guide section 8).
+    | 
+    | Warnings (fix if they are real, ignore if intentional):
+    | - line 180: for train_idx, oof_idx in inner_cv.split( -- the manual fold loop must be removed -- skrub re-runs the whole recorded plan per fold.
+  repair round 1 …
+    plan builds (36 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · 1 check error(s), 1 warning(s)
+    | Static checks failed:
+    | - line 301: the model is fitted on a TRANSFORMED target while the score is computed against the mark_as_y node, so the predictions end up in the wrong domain. Either mark the transformed target directly, or map the predictions back with `pred.skb.apply_func(inverse, skrub.eval_mode())` returning the input unchanged in "fit" mode (guide section 8).
+    | 
+    | Warnings (fix if they are real, ignore if intentional):
+    | - line 172: for train_idx, oof_idx in inner_cv.split( -- the manual fold loop must be removed -- skrub re-runs the whole recorded plan per fold.
+  repair round 2 …
+    plan builds (36 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · RUN FAILED · 0 check error(s), 1 warning(s)
+    kept ensemble3.attempt0.py
+    kept ensemble3.attempt1.py
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/ensemble/ensemble4.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/ensemble/ensemble4.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (45 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · 3 check error(s), 5 warning(s)
+    | Static checks failed:
+    | - line 378: the model is fitted on a TRANSFORMED target while the score is computed against the mark_as_y node, so the predictions end up in the wrong domain. Either mark the transformed target directly, or map the predictions back with `pred.skb.apply_func(inverse, skrub.eval_mode())` returning the input unchanged in "fit" mode (guide section 8).
+    | - line 379: the model is fitted on a TRANSFORMED target while the score is computed against the mark_as_y node, so the predictions end up in the wrong domain. Either mark the transformed target directly, or map the predictions back with `pred.skb.apply_func(inverse, skrub.eval_mode())` returning the input unchanged in "fit" mode (guide section 8).
+    | - line 404: the model is fitted on a TRANSFORMED target while the score is computed against the mark_as_y node, so the predictions end up in the wrong domain. Either mark the transformed target directly, or map the predictions back with `pred.skb.apply_func(inverse, skrub.eval_mode())` returning the input unchanged in "fit" mode (guide section 8).
+    | 
+    | Warnings (fix if they are real, ignore if intentional):
+    | - line 176: for train_idx, held_idx in cv.split( -- the manual fold loop must be removed -- skrub re-runs the whole recorded plan per fold.
+    | - line 297: for train_idx, held_idx in cv.split( -- the manual fold loop must be removed -- skrub re-runs the whole recorded plan per fold.
+    | - line 177: .iloc[train_idx -- per-fold row indexing must be removed; the CV splitter owns the splits.
+    | - line 340: /test.csv -- the test set is not part of a scored plan; drop it.
+    | - line 340: apply_func(read_optional_test) wraps your own function into ONE opaque plan node -- if its body is pandas (filtering, assignment, value_counts/isin, arithmetic), write it as recorded ops instead so each step is its own node (guide section 4).
+  repair round 1 …
+    plan builds (45 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6639517083426262) · 0 check error(s), 4 warning(s)
+  running ensemble4.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/ensemble/ensemble5.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/ensemble/ensemble5.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (54 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · 2 check error(s), 0 warning(s)
+    | Static checks failed:
+    | - line 414: the model is fitted on a TRANSFORMED target while the score is computed against the mark_as_y node, so the predictions end up in the wrong domain. Either mark the transformed target directly, or map the predictions back with `pred.skb.apply_func(inverse, skrub.eval_mode())` returning the input unchanged in "fit" mode (guide section 8).
+    | - line 415: the model is fitted on a TRANSFORMED target while the score is computed against the mark_as_y node, so the predictions end up in the wrong domain. Either mark the transformed target directly, or map the predictions back with `pred.skb.apply_func(inverse, skrub.eval_mode())` returning the input unchanged in "fit" mode (guide section 8).
+  repair round 1 …
+    plan builds (54 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6633134945657573) · 0 check error(s), 0 warning(s)
+  running ensemble5.py (original) in mercedes-benz-greener-manufacturing …
+skrubify mercedes-benz-greener-manufacturing/mle_star_flash_run_1/pipelines/ensemble/final_solution.py -> mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/ensemble/final_solution.py  [openai/gpt-6.2-sol]
+  generating …
+    plan builds (56 nodes) · cv=ShuffleSplit(n_splits=1, random_state=42, test_size=0.2, train_size=None) · runs (score=0.6629599158987309) · 0 check error(s), 0 warning(s)
+  running final_solution.py (original) in mercedes-benz-greener-manufacturing …
+[openai/gpt-6.2-sol] 86 call(s), 2374003+359370 tokens, $7.2901
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/ablation_0.py  (1 attempt(s))
+  skrubified scores (6 variants): [0.665175, 0.664484, 0.663443, 0.66295, 0.662847, 0.66283]
+  original scores (6): [0.66519, 0.66309, 0.6645, 0.66341, 0.66287, 0.66286]
+  comparison:       0/6 variant scores found in the original's 6 printed number(s) within 5e-06; NOT FOUND in the original: [0.665175, 0.664484, 0.663443, 0.66295, 0.662847, 0.66283]; (6 other number(s) printed by the original)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/ablation_1.py  (1 attempt(s))
+  skrubified scores (4 variants): [0.668867, 0.665099, 0.665099, 0.663423]
+  original scores (4): [-0.00277, 0.66347, 0.66968, 0.66625]
+  comparison:       0/4 variant scores found in the original's 4 printed number(s) within 5e-06; NOT FOUND in the original: [0.668867, 0.665099, 0.665099, 0.663423]; (4 other number(s) printed by the original)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/ablation_2.py  (1 attempt(s))
+  skrubified scores (4 variants): [0.667774, 0.666749, 0.666601, 0.645888]
+  original scores (4): [0.66919, -0.00262, -0.02185, -0.00058]
+  comparison:       0/4 variant scores found in the original's 4 printed number(s) within 5e-06; NOT FOUND in the original: [0.667774, 0.666749, 0.666601, 0.645888]; (4 other number(s) printed by the original)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/ablation_3.py  (1 attempt(s))
+  skrubified scores (4 variants): [0.668732, 0.668091, 0.667489, 0.666093]
+  no single score parsed from the original; its output was:
+    | the run finished but printed no recognisable score (expected 'Final Validation Performance: <number>'):
+    | Running Baseline Model...
+    | Running Ablation 1: Without Random Projections (GRP/SRP)...
+    | Running Ablation 2: Tree Models Only (Removing Linear/Kernel Models)...
+    | Running Ablation 3: Low Decomposition Capacity (n_components=4)...
+    | 
+    | ================================================================================
+    | ABLATION STUDY RESULTS SUMMARY
+    | ================================================================================
+    | Configuration                                                | Validation R2   | Delta R2
+    | --------------------------------------------------------------------------------
+    | Baseline (Full Ensemble: Hybrid + All Decomps @ 10)          | 0.67033         | Baseline
+    | Ablation 1 (Without Random Projections: PCA/TSVD/ICA only)   | 0.67094         | +0.00061
+    | Ablation 2 (Tree Models Only: LGB + XGB + CB)                | 0.66771         | -0.00262
+    | Ablation 3 (Low Decomposition Capacity: n_components=4)      | 0.66605         | -0.00428
+    | ================================================================================
+    | 
+    | Most influential component studied: 'Ablation 3 (Low Decomposition Capacity: n_components=4)'
+    | Performance impact: Delta R2 = -0.00428
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train0.py  (1 attempt(s))
+  skrubified score: 0.6651746005531776
+  original score:   0.6651867245602362
+  comparison:       0.6651746005531776 vs 0.6651867245602362  delta -1.2124e-05  (close)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train0_improve0.py  (1 attempt(s))
+  skrubified score: 0.6648421460505141
+  original score:   0.6647474150564369
+  comparison:       0.6648421460505141 vs 0.6647474150564369  delta +9.4731e-05  (close)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train0_improve1.py  (1 attempt(s))
+  skrubified score: 0.6623521505674386
+  original score:   0.662355600478588
+  comparison:       0.6623521505674386 vs 0.662355600478588  delta -3.44991e-06  (close)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train0_improve2.py  (2 attempt(s))
+  skrubified score: 0.6650991985381207
+  original score:   0.6662466201351507
+  comparison:       0.6650991985381207 vs 0.6662466201351507  delta -0.00114742  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train0_improve3.py  (1 attempt(s))
+  skrubified score: 0.6601438668213302
+  original score:   0.6601788005250786
+  comparison:       0.6601438668213302 vs 0.6601788005250786  delta -3.49337e-05  (close)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train0_improve4.py  (1 attempt(s))
+  skrubified score: 0.6656224729872102
+  original score:   0.6656583150453028
+  comparison:       0.6656224729872102 vs 0.6656583150453028  delta -3.58421e-05  (close)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train1.py  (1 attempt(s))
+  skrubified score: 0.6650991985381207
+  original score:   0.6662466201351507
+  comparison:       0.6650991985381207 vs 0.6662466201351507  delta -0.00114742  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train1_improve0.py  (1 attempt(s))
+  skrubified score: 0.6694375309947317
+  original score:   0.6684857670789526
+  comparison:       0.6694375309947317 vs 0.6684857670789526  delta +0.000951764  (close)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train1_improve1.py  (1 attempt(s))
+  skrubified score: 0.6649266232310971
+  original score:   0.665351451839567
+  comparison:       0.6649266232310971 vs 0.665351451839567  delta -0.000424829  (close)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train1_improve2.py  (1 attempt(s))
+  skrubified score: 0.6640516204578766
+  original score:   0.6640857084632219
+  comparison:       0.6640516204578766 vs 0.6640857084632219  delta -3.4088e-05  (close)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train1_improve3.py  (1 attempt(s))
+  skrubified score: 0.6677738527812946
+  original score:   0.6691908621073802
+  comparison:       0.6677738527812946 vs 0.6691908621073802  delta -0.00141701  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train1_improve4.py  (1 attempt(s))
+  skrubified score: 0.6624329882468949
+  original score:   0.6624329882468949
+  comparison:       0.6624329882468949 vs 0.6624329882468949  delta +0  (identical)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train2.py  (1 attempt(s))
+  skrubified score: 0.6677738527812946
+  original score:   0.6691908621073802
+  comparison:       0.6677738527812946 vs 0.6691908621073802  delta -0.00141701  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train2_improve0.py  (1 attempt(s))
+  skrubified score: 0.6687127568518123
+  original score:   0.6630399567690075
+  comparison:       0.6687127568518123 vs 0.6630399567690075  delta +0.0056728  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train2_improve1.py  (1 attempt(s))
+  skrubified score: 0.6651466717372004
+  original score:   0.6651466717372004
+  comparison:       0.6651466717372004 vs 0.6651466717372004  delta +0  (identical)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train2_improve2.py  (2 attempt(s))
+  skrubified score: 0.6565057557438643
+  original score:   0.6565057557438643
+  comparison:       0.6565057557438643 vs 0.6565057557438643  delta +0  (identical)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train2_improve3.py  (1 attempt(s))
+  skrubified score: 0.663482920982986
+  original score:   0.663482920982986
+  comparison:       0.663482920982986 vs 0.663482920982986  delta +0  (identical)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train2_improve4.py  (2 attempt(s))
+  skrubified score: 0.656803182135292
+  original score:   0.656803182135292
+  comparison:       0.656803182135292 vs 0.656803182135292  delta +0  (identical)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train3.py  (1 attempt(s))
+  skrubified score: 0.6677738527812946
+  original score:   0.6691908621073802
+  comparison:       0.6677738527812946 vs 0.6691908621073802  delta -0.00141701  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train3_improve0.py  (1 attempt(s))
+  skrubified score: 0.665781603705693
+  original score:   0.6670426421889671
+  comparison:       0.665781603705693 vs 0.6670426421889671  delta -0.00126104  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train3_improve1.py  (1 attempt(s))
+  skrubified score: 0.6645652239811966
+  original score:   0.6641621452996997
+  comparison:       0.6645652239811966 vs 0.6641621452996997  delta +0.000403079  (close)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train3_improve2.py  (1 attempt(s))
+  skrubified score: 0.6654605664126829
+  original score:   0.6661691633451077
+  comparison:       0.6654605664126829 vs 0.6661691633451077  delta -0.000708597  (close)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train3_improve3.py  (1 attempt(s))
+  skrubified score: 0.6651448289702296
+  original score:   0.6670510177340125
+  comparison:       0.6651448289702296 vs 0.6670510177340125  delta -0.00190619  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train3_improve4.py  (1 attempt(s))
+  skrubified score: 0.6657156555604316
+  original score:   0.6670327598466056
+  comparison:       0.6657156555604316 vs 0.6670327598466056  delta -0.0013171  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/1/train4.py  (2 attempt(s))
+  skrubified score: 0.6677738527812946
+  original score:   0.6691908621073802
+  comparison:       0.6677738527812946 vs 0.6691908621073802  delta -0.00141701  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/ablation_0_sol2.py  (1 attempt(s))
+  skrubified scores (3 variants): [0.658494, 0.656749, 0.651841]
+  original scores (4): [0.65949, 0.65841, 0.65798, 0.00151]
+  comparison:       0/3 variant scores found in the original's 4 printed number(s) within 5e-06; NOT FOUND in the original: [0.658494, 0.656749, 0.651841]; (4 other number(s) printed by the original)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/ablation_1_sol2.py  (2 attempt(s))
+  skrubified scores (4 variants): [0.564303, 0.564028, 0.563504, 0.561446]
+  original scores (1): [-0.00415]
+  comparison:       0/4 variant scores found in the original's 1 printed number(s) within 5e-06; NOT FOUND in the original: [0.564303, 0.564028, 0.563504, 0.561446]; (1 other number(s) printed by the original)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/ablation_2_sol2.py  (1 attempt(s))
+  skrubified scores (4 variants): [0.658789, 0.657172, 0.656749, 0.656092]
+  original scores (4): [0.66026, 0.65931, 0.66069, 0.65949]
+  comparison:       0/4 variant scores found in the original's 4 printed number(s) within 5e-06; NOT FOUND in the original: [0.658789, 0.657172, 0.656749, 0.656092]; (4 other number(s) printed by the original)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/ablation_3_sol2.py  (2 attempt(s))
+  skrubified scores (4 variants): [0.658801, 0.656054, 0.655573, 0.655181]
+  original scores (7): [0.65511, 0.65753, 0.65833, 0.65915, -0.00242, -0.00322, -0.00404]
+  comparison:       0/4 variant scores found in the original's 7 printed number(s) within 5e-06; NOT FOUND in the original: [0.658801, 0.656054, 0.655573, 0.655181]; (7 other number(s) printed by the original)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_improve0_sol2.py  (1 attempt(s))
+  skrubified scores (2 variants): [0.561277, 0.553782]
+  original scores (1): [0.55606]
+  comparison:       0/2 variant scores found in the original's 1 printed number(s) within 1e-06; NOT FOUND in the original: [0.561277, 0.553782]; (1 other number(s) printed by the original)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_improve1_sol2.py  (2 attempt(s))
+  skrubified score: 0.564037967349752
+  original score:   0.560319053988602
+  comparison:       0.564037967349752 vs 0.560319053988602  delta +0.00371891  (DIFFERENT)
+NEEDS REVIEW: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_improve2_sol2.py  (3 attempt(s))
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_improve3_sol2.py  (3 attempt(s))
+  skrubified score: 0.5630818860374819
+  original score:   0.5575176511926789
+  comparison:       0.5630818860374819 vs 0.5575176511926789  delta +0.00556423  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_improve4_sol2.py  (3 attempt(s))
+  skrubified score: 0.5635332612282075
+  original score:   0.5596938648114431
+  comparison:       0.5635332612282075 vs 0.5596938648114431  delta +0.0038394  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train0_sol2.py  (1 attempt(s))
+  skrubified score: 0.6567492885181495
+  original score:   0.6594881306059024
+  comparison:       0.6567492885181495 vs 0.6594881306059024  delta -0.00273884  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train1_improve0_sol2.py  (1 attempt(s))
+  skrubified score: 0.6589816051876786
+  original score:   0.6601930166744177
+  comparison:       0.6589816051876786 vs 0.6601930166744177  delta -0.00121141  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train1_improve1_sol2.py  (1 attempt(s))
+  skrubified score: 0.6559397369341488
+  original score:   0.6587165010137918
+  comparison:       0.6559397369341488 vs 0.6587165010137918  delta -0.00277676  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train1_improve2_sol2.py  (1 attempt(s))
+  skrubified score: 0.6560924967523893
+  original score:   0.6602550432398859
+  comparison:       0.6560924967523893 vs 0.6602550432398859  delta -0.00416255  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train1_improve3_sol2.py  (1 attempt(s))
+  skrubified score: 0.6544171066443574
+  original score:   0.6564389018107304
+  comparison:       0.6544171066443574 vs 0.6564389018107304  delta -0.0020218  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train1_improve4_sol2.py  (1 attempt(s))
+  skrubified score: 0.6525160927020008
+  original score:   0.6559633163838208
+  comparison:       0.6525160927020008 vs 0.6559633163838208  delta -0.00344722  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train1_sol2.py  (1 attempt(s))
+  skrubified score: 0.6567492885181495
+  original score:   0.6594881306059024
+  comparison:       0.6567492885181495 vs 0.6594881306059024  delta -0.00273884  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train2_improve0_sol2.py  (1 attempt(s))
+  skrubified score: 0.6592372293739062
+  original score:   0.6596540329711031
+  comparison:       0.6592372293739062 vs 0.6596540329711031  delta -0.000416804  (close)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train2_improve1_sol2.py  (1 attempt(s))
+  skrubified score: 0.6581155141969232
+  original score:   0.6602168062099822
+  comparison:       0.6581155141969232 vs 0.6602168062099822  delta -0.00210129  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train2_improve2_sol2.py  (1 attempt(s))
+  skrubified score: 0.6554289139156843
+  original score:   0.6588601718262783
+  comparison:       0.6554289139156843 vs 0.6588601718262783  delta -0.00343126  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train2_improve3_sol2.py  (1 attempt(s))
+  skrubified score: 0.6540678741605144
+  original score:   0.6565948808337043
+  comparison:       0.6540678741605144 vs 0.6565948808337043  delta -0.00252701  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train2_improve4_sol2.py  (1 attempt(s))
+  skrubified score: 0.6535013506183105
+  original score:   0.6567462597046304
+  comparison:       0.6535013506183105 vs 0.6567462597046304  delta -0.00324491  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train2_sol2.py  (1 attempt(s))
+  skrubified score: 0.6560924967523893
+  original score:   0.6602550432398859
+  comparison:       0.6560924967523893 vs 0.6602550432398859  delta -0.00416255  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train3_improve0_sol2.py  (1 attempt(s))
+  skrubified score: 0.6560405988610742
+  original score:   0.6575771654877176
+  comparison:       0.6560405988610742 vs 0.6575771654877176  delta -0.00153657  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train3_improve1_sol2.py  (1 attempt(s))
+  skrubified score: 0.6589732681480299
+  original score:   0.6615357047839574
+  comparison:       0.6589732681480299 vs 0.6615357047839574  delta -0.00256244  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train3_improve2_sol2.py  (1 attempt(s))
+  skrubified score: 0.6564341198197354
+  original score:   0.6606732205306493
+  comparison:       0.6564341198197354 vs 0.6606732205306493  delta -0.0042391  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train3_improve3_sol2.py  (1 attempt(s))
+  skrubified score: 0.6575220169831547
+  original score:   0.6600325748197372
+  comparison:       0.6575220169831547 vs 0.6600325748197372  delta -0.00251056  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train3_improve4_sol2.py  (2 attempt(s))
+  skrubified score: 0.6524722375954393
+  original score:   0.6598708951799758
+  comparison:       0.6524722375954393 vs 0.6598708951799758  delta -0.00739866  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train3_sol2.py  (1 attempt(s))
+  skrubified score: 0.6560924967523893
+  original score:   0.6602550432398859
+  comparison:       0.6560924967523893 vs 0.6602550432398859  delta -0.00416255  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/2/train4_sol2.py  (1 attempt(s))
+  skrubified score: 0.6589732681480299
+  original score:   0.6615357047839574
+  comparison:       0.6589732681480299 vs 0.6615357047839574  delta -0.00256244  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/ensemble/ensemble0.py  (1 attempt(s))
+  skrubified score: 0.6651721830755908
+  original score:   0.6611882901609301
+  comparison:       0.6651721830755908 vs 0.6611882901609301  delta +0.00398389  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/ensemble/ensemble1.py  (2 attempt(s))
+  skrubified score: 0.6618286384313772
+  original score:   0.6621261365087294
+  comparison:       0.6618286384313772 vs 0.6621261365087294  delta -0.000297498  (close)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/ensemble/ensemble2.py  (3 attempt(s))
+  skrubified score: 0.664870620275473
+  original score:   0.6622205970549053
+  comparison:       0.664870620275473 vs 0.6622205970549053  delta +0.00265002  (DIFFERENT)
+NEEDS REVIEW: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/ensemble/ensemble3.py  (3 attempt(s))
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/ensemble/ensemble4.py  (2 attempt(s))
+  skrubified score: 0.6639517083426262
+  original score:   0.6639534093503945
+  comparison:       0.6639517083426262 vs 0.6639534093503945  delta -1.70101e-06  (close)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/ensemble/ensemble5.py  (2 attempt(s))
+  skrubified score: 0.6633134945657573
+  original score:   0.6616893085196415
+  comparison:       0.6633134945657573 vs 0.6616893085196415  delta +0.00162419  (DIFFERENT)
+ok: mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify/ensemble/final_solution.py  (1 attempt(s))
+  skrubified score: 0.6629599158987309
+  original score:   0.6616893087059441
+  comparison:       0.6629599158987309 vs 0.6616893087059441  delta +0.00127061  (DIFFERENT)

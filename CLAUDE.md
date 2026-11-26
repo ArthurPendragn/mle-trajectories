@@ -71,6 +71,9 @@ When you do use a tool, read its README first (`tools/skrubify/README.md`,
 
 - Agent originals under `pipelines/` are the raw data of the study: never edit them.
   Rewrites go into `skrubify*/` folders.
+- Raw converter output stays in `skrubify/` and is not edited after the run.
+  Faithfulness fixes and later improvements go in `skrubify_improve/`, so the
+  converter baseline is always still there.
 - Agents that write DataOps plans themselves (mle-claude runs) have no `skrubify*/`
   folder; their shared modules (`common.py`, `features.py`, ...) and
   `data_exploration_*.py` are not pipelines.

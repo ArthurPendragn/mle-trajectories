@@ -1,3 +1,11 @@
 agent = "mle-star"
 label = "MLE-STAR flash run 1"
 note = "Imported from ws_baseline_3_7_flash_r2/mercedes-benz-greener-manufacturing. Model gemini-3.7-flash, use_skrub=false"
+
+[sources.skrubify]
+label = "raw skrubify"
+note = "Unedited converter output. Baseline; do not edit these files."
+
+[sources.skrubify_improve]
+label = "skrubify improve"
+note = "Faithfulness fixes on top of skrubify. The raw plans stay in skrubify."
