@@ -192,153 +192,189 @@ def _decomposition_makers():
     )
 
 
-def _early_split(n_rows):
-    positions = np.arange(n_rows)
-    return train_test_split(positions, test_size=0.2, random_state=42)
+class InnerFold(TransformerMixin, BaseEstimator):
+    """One inner split; empty frames keep this fit-only branch safe at predict."""
 
+    def __init__(self, fold):
+        self.fold = fold
 
-class InnerFoldBundle(TransformerMixin, BaseEstimator):
-    """Inner 5-fold feature matrices on the outer training rows only.
-
-    Decompositions, the smoothed mean, and the label vocabulary are refit on
-    each inner training block. The scored outer rows are not in ``X``.
-    """
-
-    def fit(self, X, y=None, *, test_X):
+    def fit(self, X, y=None):
         return self
 
-    def fit_transform(self, X, y=None, *, test_X):
-        target = np.asarray(y, dtype=float).reshape(-1)
-        cat_names = [c for c in X.columns if not pd.api.types.is_numeric_dtype(X[c])]
-        strings = X.astype({c: str for c in cat_names}) if cat_names else X
-        test_cats = test_X.reindex(columns=cat_names).astype(str)
-        cb_folds, xgb_folds, linear_folds = [], [], []
-        splitter = KFold(n_splits=N_SPLITS, shuffle=True, random_state=BASE_SEED)
-        for fold_id, (tr, va) in enumerate(splitter.split(X)):
-            seed = BASE_SEED + fold_id
-            y_tr = target[tr]
-            cb_tr = strings.iloc[tr]
-            cb_va = strings.iloc[va]
-            encoder = FoldLabelEncoder().fit(cb_tr[cat_names], test_values=test_cats)
-            codes_tr = encoder.transform(cb_tr[cat_names])
-            codes_va = encoder.transform(cb_va[cat_names])
-            num_tr = (
-                X.iloc[tr]
-                .drop(columns=cat_names)
-                .apply(pd.to_numeric, errors="coerce")
-                .fillna(0)
-            )
-            num_va = (
-                X.iloc[va]
-                .drop(columns=cat_names)
-                .apply(pd.to_numeric, errors="coerce")
-                .fillna(0)
-            )
-            binary_cols = [c for c in num_tr.columns if num_tr[c].nunique() <= 2]
-            blocks_tr = [num_tr]
-            blocks_va = [num_va]
-            for maker in _decomposition_makers():
-                block = maker()
-                blocks_tr.append(block.fit_transform(num_tr[binary_cols]))
-                blocks_va.append(block.transform(num_va[binary_cols]))
-            encoder_te = SmoothedTargetEncoding(smooth_weight=10.0)
-            blocks_tr.append(encoder_te.fit_transform(codes_tr, y_tr))
-            blocks_va.append(encoder_te.transform(codes_va))
-            tree_tr = pd.concat(blocks_tr, axis=1)
-            tree_va = pd.concat(blocks_va, axis=1)
-            scaler = StandardScaler()
-            dense_tr = scaler.fit_transform(tree_tr.fillna(0))
-            dense_va = scaler.transform(tree_va.fillna(0))
-            fit_pos, es_pos = _early_split(len(tr))
-            cb_folds.append(
-                {
-                    "X_fit": cb_tr.iloc[fit_pos],
-                    "y_fit": y_tr[fit_pos],
-                    "X_es": cb_tr.iloc[es_pos],
-                    "y_es": y_tr[es_pos],
-                    "X_va": cb_va,
-                    "pos": np.asarray(va),
-                    "seed": seed,
-                    "cat_features": list(cat_names),
-                }
-            )
-            xgb_folds.append(
-                {
-                    "X_fit": tree_tr.iloc[fit_pos],
-                    "y_fit": y_tr[fit_pos],
-                    "X_es": tree_tr.iloc[es_pos],
-                    "y_es": y_tr[es_pos],
-                    "X_va": tree_va,
-                    "pos": np.asarray(va),
-                    "seed": seed,
-                }
-            )
-            linear_folds.append(
-                {
-                    "X_tr": dense_tr,
-                    "y_tr": y_tr,
-                    "X_va": dense_va,
-                    "pos": np.asarray(va),
-                    "seed": seed,
-                }
-            )
+    def fit_transform(self, X, y=None):
+        splits = KFold(n_splits=N_SPLITS, shuffle=True, random_state=BASE_SEED)
+        tr, va = list(splits.split(X))[self.fold]
+        target = pd.Series(np.asarray(y, dtype=float).reshape(-1), index=X.index)
         return {
-            "cb_folds": cb_folds,
-            "xgb_folds": xgb_folds,
-            "linear_folds": linear_folds,
+            "X": X.iloc[tr],
+            "X_val": X.iloc[va],
+            "y": target.iloc[tr],
+            "y_val": target.iloc[va],
         }
 
     def transform(self, X):
-        return {"cb_folds": [], "xgb_folds": [], "linear_folds": []}
+        empty = X.iloc[:0]
+        target = pd.Series(index=empty.index, dtype=float)
+        return {"X": empty, "X_val": empty, "y": target, "y_val": target}
 
 
-def _oof_frame(X, name, folds, predict_fold):
-    oof = np.zeros(len(X), dtype=float)
-    for fold in folds:
-        oof[fold["pos"]] = np.asarray(predict_fold(fold), dtype=float).reshape(-1)
-    return pd.DataFrame({name: oof}, index=X.index)
+class SplitTransformer(TransformerMixin, BaseEstimator):
+    """Fit one learned operation on inner train, then transform inner validation."""
 
+    def __init__(self, transformer):
+        self.transformer = transformer
 
-class CatBoostOOF(TransformerMixin, BaseEstimator):
-    def fit(self, X, y=None, *, folds):
+    def fit(self, X, y=None, **kwargs):
+        self.fit_transform(X, y, **kwargs)
         return self
 
-    def fit_transform(self, X, y=None, *, folds):
-        def predict_fold(fold):
-            model = CloneableCatBoost(
+    def fit_transform(self, X, y=None, **kwargs):
+        self.transformer_ = clone(self.transformer)
+        train = self.transformer_.fit_transform(X["X"], X["y"], **kwargs)
+        val = self.transformer_.transform(X["X_val"])
+        if not isinstance(train, pd.DataFrame):
+            train = pd.DataFrame(train, index=X["X"].index)
+            val = pd.DataFrame(val, index=X["X_val"].index, columns=train.columns)
+        self.empty_ = train.iloc[:0]
+        return {**X, "X": train, "X_val": val}
+
+    def transform(self, X):
+        # Inner models only supply training OOF values for the blend weights.
+        # No inner-model inference is needed on the scored outer rows.
+        empty = self.empty_.reindex(index=X["X_val"].index)
+        return {**X, "X": empty, "X_val": empty}
+
+
+class FitOOF(TransformerMixin, BaseEstimator):
+    """Fit one model on supplied train rows and emit indexed validation values."""
+
+    def __init__(self, estimator, name):
+        self.estimator = estimator
+        self.name = name
+
+    def fit(self, X, y=None, **kwargs):
+        self.fit_transform(X, y, **kwargs)
+        return self
+
+    def fit_transform(self, X, y=None, *, X_fit, y_fit, row_index, **kwargs):
+        self.estimator_ = clone(self.estimator)
+        self.estimator_.fit(X_fit, y_fit, **kwargs)
+        values = np.asarray(self.estimator_.predict(X), dtype=float).reshape(-1)
+        return pd.DataFrame({self.name: values}, index=row_index)
+
+    def transform(self, X):
+        return pd.DataFrame({self.name: np.zeros(len(X))})
+
+
+def split_pair(train, val, parts):
+    return skrub.deferred(dict)(
+        X=train, X_val=val, y=parts["y"], y_val=parts["y_val"]
+    )
+
+
+def fit_oof(estimator, name, pair, *, train=None, row_index=None, **kwargs):
+    """Build a single model node; fitting parameters stay graph dependencies."""
+    if train is None:
+        train = pair
+    if row_index is None:
+        row_index = pair["X_val"].index
+    return pair["X_val"].skb.apply(
+        FitOOF(estimator, name),
+        no_wrap=True,
+        fit_transform_kwargs={
+            "X_fit": train["X"],
+            "y_fit": train["y"],
+            "row_index": row_index,
+            **kwargs,
+        },
+    )
+
+
+def assemble_oof(frames, X):
+    # Each training row occurs in exactly one validation fold. Reindex before
+    # fitting weights; the empty predict branch becomes an unused zero frame.
+    return (
+        skrub.deferred(pd.concat)(frames, axis=0)
+        .groupby(level=0).mean().reindex(X.index).fillna(0)[list(MEMBER_ORDER)]
+    )
+
+
+def inner_features(parts, test_X):
+    train, val = parts["X"], parts["X_val"]
+    categorical = s.filter(lambda col: not pd.api.types.is_numeric_dtype(col.dtype))
+    cat_columns = train.skb.select(categorical).columns
+    string_dtypes = train.dtypes.where(~train.columns.isin(cat_columns), "str").to_dict()
+    cb_train, cb_val = train.astype(string_dtypes), val.astype(string_dtypes)
+    cb = split_pair(cb_train, cb_val, parts)
+    cats = split_pair(cb_train[cat_columns], cb_val[cat_columns], parts)
+    test_values = test_X.reindex(columns=cat_columns).astype(str)
+    codes = cats.skb.apply(
+        SplitTransformer(FoldLabelEncoder()), no_wrap=True,
+        fit_transform_kwargs={"test_values": test_values},
+    )
+    numeric_tr = (
+        train.drop(columns=cat_columns)
+        .apply(pd.to_numeric, errors="coerce")
+        .fillna(0)
+    )
+    numeric_va = (
+        val.drop(columns=cat_columns)
+        .apply(pd.to_numeric, errors="coerce")
+        .fillna(0)
+    )
+    binary_tr = numeric_tr.skb.select(s.cardinality_below(3))
+    binary = split_pair(binary_tr, numeric_va[binary_tr.columns], parts)
+    blocks = [binary.skb.apply(SplitTransformer(maker()), no_wrap=True)
+              for maker in _decomposition_makers()]
+    te = codes.skb.apply(SplitTransformer(SmoothedTargetEncoding(10.0)), no_wrap=True)
+    tree_tr = (
+        numeric_tr
+        .skb.concat([block["X"] for block in blocks] + [te["X"]], axis=1)
+    )
+    tree_va = (
+        numeric_va
+        .skb.concat([block["X_val"] for block in blocks] + [te["X_val"]], axis=1)
+    )
+    tree = split_pair(tree_tr, tree_va, parts)
+    scaled = split_pair(tree_tr.fillna(0), tree_va.fillna(0), parts).skb.apply(
+        SplitTransformer(StandardScaler()), no_wrap=True
+    )
+    linear = split_pair(scaled["X"].to_numpy(), scaled["X_val"].to_numpy(), parts)
+    return cb, tree, linear
+
+
+def inner_oof(X, y, test_X):
+    frames = []
+    for fold in range(N_SPLITS):
+        seed = BASE_SEED + fold
+        parts = X.skb.apply(InnerFold(fold), y=y, no_wrap=True)
+        cb, tree, linear = inner_features(parts, test_X)
+        cb_stop = cb["X"].skb.apply(GetXY(), y=parts["y"], no_wrap=True)
+        tree_stop = tree["X"].skb.apply(GetXY(), y=parts["y"], no_wrap=True)
+        cb_pred = fit_oof(
+            CloneableCatBoost(
                 iterations=1500,
                 learning_rate=0.015,
                 depth=3,
                 l2_leaf_reg=6.0,
                 subsample=0.8,
-                random_seed=int(fold["seed"]),
+                random_seed=seed,
                 eval_metric="RMSE",
                 early_stopping_rounds=50,
                 verbose=False,
-            )
-            model.fit(
-                fold["X_fit"],
-                fold["y_fit"],
-                fold_seed=int(fold["seed"]),
-                cat_features=fold["cat_features"],
-                eval_set=(fold["X_es"], fold["y_es"]),
-                verbose=False,
-            )
-            return model.predict(fold["X_va"])
-
-        return _oof_frame(X, "CB", folds, predict_fold)
-
-    def transform(self, X):
-        return pd.DataFrame({"CB": np.zeros(len(X))}, index=X.index)
-
-
-class XGBoostOOF(TransformerMixin, BaseEstimator):
-    def fit(self, X, y=None, *, folds):
-        return self
-
-    def fit_transform(self, X, y=None, *, folds):
-        def predict_fold(fold):
-            model = AllTreesXGB(
+            ),
+            "CB",
+            cb,
+            train=cb_stop,
+            fold_seed=seed,
+            cat_features=cb["X"].skb.select(
+                s.filter(lambda col: not pd.api.types.is_numeric_dtype(col.dtype))
+            ).columns.tolist(),
+            eval_set=(cb_stop["X_val"], cb_stop["y_val"]),
+            verbose=False,
+        )
+        xgb_pred = fit_oof(
+            AllTreesXGB(
                 n_estimators=1500,
                 objective="reg:squarederror",
                 eval_metric="rmse",
@@ -348,46 +384,38 @@ class XGBoostOOF(TransformerMixin, BaseEstimator):
                 colsample_bytree=0.7,
                 reg_alpha=3.0,
                 reg_lambda=8.0,
-                random_state=int(fold["seed"]),
+                random_state=seed,
                 tree_method="hist",
                 early_stopping_rounds=50,
-            )
-            model.fit(
-                fold["X_fit"],
-                fold["y_fit"],
-                fold_seed=int(fold["seed"]),
-                eval_set=[
-                    (fold["X_fit"], fold["y_fit"]),
-                    (fold["X_es"], fold["y_es"]),
-                ],
-                verbose=False,
-            )
-            return model.predict(fold["X_va"])
-
-        return _oof_frame(X, "XGB", folds, predict_fold)
-
-    def transform(self, X):
-        return pd.DataFrame({"XGB": np.zeros(len(X))}, index=X.index)
-
-
-class LinearOOF(TransformerMixin, BaseEstimator):
-    def __init__(self, estimator, name):
-        self.estimator = estimator
-        self.name = name
-
-    def fit(self, X, y=None, *, folds):
-        return self
-
-    def fit_transform(self, X, y=None, *, folds):
-        def predict_fold(fold):
-            model = clone(self.estimator).set_params(random_state=int(fold["seed"]))
-            model.fit(fold["X_tr"], fold["y_tr"])
-            return model.predict(fold["X_va"])
-
-        return _oof_frame(X, self.name, folds, predict_fold)
-
-    def transform(self, X):
-        return pd.DataFrame({self.name: np.zeros(len(X))}, index=X.index)
+            ),
+            "XGB",
+            tree,
+            train=tree_stop,
+            fold_seed=seed,
+            eval_set=[(tree_stop["X"], tree_stop["y"]), (tree_stop["X_val"], tree_stop["y_val"])],
+            verbose=False,
+        )
+        row_index = parts["X_val"].index
+        lasso = fit_oof(
+            Lasso(alpha=0.05, max_iter=2000, random_state=seed),
+            "Lasso",
+            linear,
+            row_index=row_index,
+        )
+        ridge = fit_oof(
+            Ridge(alpha=10.0, random_state=seed),
+            "Ridge",
+            linear,
+            row_index=row_index,
+        )
+        enet = fit_oof(
+            ElasticNet(alpha=0.05, l1_ratio=0.5, max_iter=2000, random_state=seed),
+            "ENet",
+            linear,
+            row_index=row_index,
+        )
+        frames.append(cb_pred.skb.concat([xgb_pred, lasso, ridge, enet], axis=1))
+    return assemble_oof(frames, X)
 
 
 class SimplexWeights(TransformerMixin, BaseEstimator):
@@ -591,48 +619,7 @@ with skrub.config_context(eager_data_ops=False):
     # 4. Learn one weight vector from an inner 5-fold on the outer training
     #    rows, then apply it to the outer models' predictions. The inner
     #    predictions are not the score.
-    bundle = X.skb.apply(
-        InnerFoldBundle(),
-        y=y,
-        no_wrap=True,
-        fit_transform_kwargs={"test_X": test_X},
-    )
-    oof_cb = X.skb.apply(
-        CatBoostOOF(),
-        y=y,
-        no_wrap=True,
-        fit_transform_kwargs={"folds": bundle["cb_folds"]},
-    )
-    oof_xgb = X.skb.apply(
-        XGBoostOOF(),
-        y=y,
-        no_wrap=True,
-        fit_transform_kwargs={"folds": bundle["xgb_folds"]},
-    )
-    oof_lasso = X.skb.apply(
-        LinearOOF(Lasso(alpha=0.05, max_iter=2000, random_state=42), "Lasso"),
-        y=y,
-        no_wrap=True,
-        fit_transform_kwargs={"folds": bundle["linear_folds"]},
-    )
-    oof_ridge = X.skb.apply(
-        LinearOOF(Ridge(alpha=10.0, random_state=42), "Ridge"),
-        y=y,
-        no_wrap=True,
-        fit_transform_kwargs={"folds": bundle["linear_folds"]},
-    )
-    oof_enet = X.skb.apply(
-        LinearOOF(
-            ElasticNet(alpha=0.05, l1_ratio=0.5, max_iter=2000, random_state=42),
-            "ENet",
-        ),
-        y=y,
-        no_wrap=True,
-        fit_transform_kwargs={"folds": bundle["linear_folds"]},
-    )
-    oof = oof_cb.skb.concat(
-        [oof_xgb, oof_lasso, oof_ridge, oof_enet], axis=1
-    )[list(MEMBER_ORDER)]
+    oof = inner_oof(X, y, test_X)
     weights = oof.skb.apply(SimplexWeights(renormalize=False), y=y, no_wrap=True)
     pred = cb_pred.skb.apply_func(
         blend_members,

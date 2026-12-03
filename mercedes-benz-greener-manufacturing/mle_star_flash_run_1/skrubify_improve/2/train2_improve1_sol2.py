@@ -162,28 +162,8 @@ def blend_predictions(catboost_predictions, xgboost_predictions, mode):
     return 0.5 * catboost_predictions + 0.5 * xgboost_predictions
 
 
-def assemble_group_features(X, group_mean, group_std):
-    """Interleave mean, std, diff and ratio from one column index.
-
-    Building the three MultiIndex levels as separate nodes gave stratum
-    arrays of different lengths. The pair order and the four statistics
-    stay the ones the original wrote.
-    """
-    data = {}
-    for cat, num in group_mean.columns:
-        mean = group_mean[(cat, num)].astype(np.float32)
-        std = group_std[(cat, num)].astype(np.float32)
-        orig = X[num].astype(np.float32)
-        data[f"grp_{cat}_{num}_mean"] = mean
-        data[f"grp_{cat}_{num}_std"] = std
-        data[f"grp_{cat}_{num}_diff"] = orig - mean
-        data[f"grp_{cat}_{num}_ratio"] = orig / (mean.abs() + 1e-5)
-    return pd.DataFrame(data, index=X.index)
-
-
 concat = skrub.deferred(pd.concat)
 multi_index_from_product = skrub.deferred(pd.MultiIndex.from_product)
-assemble_group_features = skrub.deferred(assemble_group_features)
 
 with skrub.config_context(eager_data_ops=False):
     # 1. Load Data — record the training read. The optional test-file read,
@@ -228,7 +208,46 @@ with skrub.config_context(eager_data_ops=False):
         .fillna(0.0)
         .astype(np.float32)
     )
-    group_features = assemble_group_features(X, group_mean, group_std)
+    # Give each learned pair an ordinary column name before row-wise math.
+    group_pairs = group_mean.columns
+    group_names = (
+        "grp_" + group_pairs.get_level_values("cat")
+        + "_" + group_pairs.get_level_values("num")
+    )
+    group_means = group_mean.set_axis(group_names, axis=1)
+    group_stds = group_std.set_axis(group_names, axis=1)
+
+    # Repeat each original numeric column for the categories that use it.
+    # Use an array while repeating, so no frame has duplicate column names.
+    group_numeric = numeric[
+        group_pairs.get_level_values("num").unique()
+    ].astype(np.float32)
+    group_numeric_positions = group_numeric.columns.get_indexer(
+        group_pairs.get_level_values("num")
+    )
+    group_original_values = group_numeric.to_numpy().skb.apply_func(
+        np.take, group_numeric_positions, axis=1
+    )
+    group_original = skrub.deferred(pd.DataFrame)(
+        group_original_values, index=X.index, columns=group_names
+    )
+    group_diffs = group_original - group_means
+    group_ratios = group_original / (group_means.abs() + 1e-5)
+
+    mean_features = group_means.add_suffix("_mean")
+    std_features = group_stds.add_suffix("_std")
+    diff_features = group_diffs.add_suffix("_diff")
+    ratio_features = group_ratios.add_suffix("_ratio")
+    # Keep mean, std, diff, ratio adjacent for every pair, as in the source.
+    # The tuple node preserves NumPy's grouped argument on both engines.
+    group_column_blocks = skrub.deferred(tuple)([
+        mean_features.columns, std_features.columns,
+        diff_features.columns, ratio_features.columns,
+    ])
+    group_order = group_column_blocks.skb.apply_func(np.column_stack).ravel()
+    group_features = concat(
+        [mean_features, std_features, diff_features, ratio_features], axis=1
+    ).reindex(columns=group_order)
 
     numeric_clean = numeric.skb.apply(
         on_nonempty_block(SimpleImputer(strategy="median", keep_empty_features=True)),

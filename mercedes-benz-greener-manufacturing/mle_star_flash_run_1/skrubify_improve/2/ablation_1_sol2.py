@@ -37,7 +37,6 @@ CB_PARAMS = dict(
     subsample=0.8,
     eval_metric="RMSE",
     verbose=False,
-    thread_count=2,
     allow_writing_files=False,
 )
 XGB_PARAMS = dict(
@@ -52,7 +51,6 @@ XGB_PARAMS = dict(
     reg_lambda=5.0,
     tree_method="hist",
     early_stopping_rounds=PATIENCE,
-    n_jobs=2,
     verbosity=0,
 )
 LGB_PARAMS = dict(
@@ -67,7 +65,6 @@ LGB_PARAMS = dict(
     reg_alpha=1.0,
     reg_lambda=3.0,
     verbose=-1,
-    n_jobs=2,
 )
 
 

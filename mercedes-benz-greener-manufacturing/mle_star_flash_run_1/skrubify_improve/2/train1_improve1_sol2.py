@@ -42,28 +42,38 @@ class FrequencyEncoder(TransformerMixin, BaseEstimator):
         return pd.DataFrame(columns, index=X.index)
 
 
-class GroupMeanStd(TransformerMixin, BaseEstimator):
-    """Per-category mean and std from the fold union test.csv.
+class GroupCategorySelector(TransformerMixin, BaseEstimator):
+    """Freeze the first four raw categories with <100 fold-plus-test levels."""
 
-    Columns alternate mean, std for each category/number pair, which is the
-    order the original nested loop wrote. Both statistics are learned here so
-    the interleave is not a second node.
-    """
+    def fit(self, X, y=None, *, test_values):
+        extra = test_values.reindex(columns=X.columns)
+        cardinalities = pd.concat([X, extra], ignore_index=True).nunique()
+        self.columns_ = cardinalities[cardinalities < 100].index[:4].tolist()
+        return self
+
+    def fit_transform(self, X, y=None, *, test_values):
+        return self.fit(X, y, test_values=test_values).transform(X)
+
+    def transform(self, X):
+        return X.loc[:, self.columns_]
+
+
+class _GroupStatistic(TransformerMixin, BaseEstimator):
+    """One per-category statistic from the fold union test.csv."""
 
     def fit(self, X, y=None, *, numbers, test_categories, test_numbers):
-        self.means_ = {}
-        self.stds_ = {}
+        self.statistics_ = {}
         self.pairs_ = []
         if X.shape[1] == 0 or numbers.shape[1] == 0:
             return self
         cats, nums = _union_frames(X, numbers, test_categories, test_numbers)
         for col in X.columns:
             grouped = nums.groupby(cats[col])
-            means = grouped.mean()
-            stds = grouped.std().fillna(0)
+            statistics = getattr(grouped, self.statistic)()
+            if self.statistic == "std":
+                statistics = statistics.fillna(0)
             for num in numbers.columns:
-                self.means_[(col, num)] = means[num]
-                self.stds_[(col, num)] = stds[num]
+                self.statistics_[(col, num)] = statistics[num]
                 self.pairs_.append((col, num))
         return self
 
@@ -79,13 +89,18 @@ class GroupMeanStd(TransformerMixin, BaseEstimator):
     def transform(self, X):
         columns = {}
         for col, num in self.pairs_:
-            columns[f"grp_{col}_{num}_mean"] = (
-                X[col].map(self.means_[(col, num)]).fillna(0).astype(np.float32)
-            )
-            columns[f"grp_{col}_{num}_std"] = (
-                X[col].map(self.stds_[(col, num)]).fillna(0).astype(np.float32)
+            columns[f"grp_{col}_{num}_{self.statistic}"] = (
+                X[col].map(self.statistics_[(col, num)]).fillna(0).astype(np.float32)
             )
         return pd.DataFrame(columns, index=X.index)
+
+
+class GroupMean(_GroupStatistic):
+    statistic = "mean"
+
+
+class GroupStd(_GroupStatistic):
+    statistic = "std"
 
 
 class FoldLabelEncoder(TransformerMixin, BaseEstimator):
@@ -208,18 +223,40 @@ with skrub.config_context(eager_data_ops=False):
     )
     row_stats = row_stats.iloc[:, : (7 * (numbers.shape[1] > 1))]
 
-    cardinalities = raw_cats.nunique()
-    key_cat_cols = cardinalities[cardinalities < 100].index[:4]
-    key_cats = cats[key_cat_cols]
+    # Keep the original raw <100-level predicate and test contribution, while
+    # excluding the scored hold-out and freezing the selected columns at fit.
+    key_cats = raw_cats.skb.apply(
+        GroupCategorySelector(),
+        no_wrap=True,
+        fit_transform_kwargs={"test_values": test_data[raw_cats.columns]},
+    ).astype(str).fillna("nan")
     key_numbers = numbers.iloc[:, :4]
-    group_features = key_cats.skb.apply(
-        GroupMeanStd(),
+    group_means = key_cats.skb.apply(
+        GroupMean(),
         no_wrap=True,
         fit_transform_kwargs={
             "numbers": key_numbers,
             "test_categories": test_cats[key_cats.columns],
             "test_numbers": test_numbers[key_numbers.columns],
         },
+    )
+    group_stds = key_cats.skb.apply(
+        GroupStd(),
+        no_wrap=True,
+        fit_transform_kwargs={
+            "numbers": key_numbers,
+            "test_categories": test_cats[key_cats.columns],
+            "test_numbers": test_numbers[key_numbers.columns],
+        },
+    )
+    # Keep mean, std adjacent for every category/number pair, as in the source.
+    # The tuple node preserves NumPy's grouped argument on both engines.
+    group_column_pairs = skrub.deferred(tuple)(
+        [group_means.columns, group_stds.columns]
+    )
+    group_order = group_column_pairs.skb.apply_func(np.column_stack).ravel()
+    group_features = group_means.skb.concat([group_stds], axis=1).reindex(
+        columns=group_order
     )
     engineered = frequency.skb.concat([row_stats, group_features], axis=1)
 
