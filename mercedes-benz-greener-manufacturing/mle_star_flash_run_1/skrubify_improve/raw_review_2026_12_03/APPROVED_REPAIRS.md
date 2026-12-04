@@ -1,5 +1,7 @@
 # Approved Mercedes-Benz corrections
 
+> **2026-12-04 follow-up:** four of the 26 previously improved plans were further decomposed, then simplified following the maintainer’s readability requirement. Inner CV may remain inside an estimator when exposing it requires substantial scaffolding. See [the current four-file implementation and verification evidence](FOLLOWUP_REPAIRS_2026_12_04.md). Plain-skrub correctness is accepted independently of Stratum engine issues. Counts, hashes and preservation statements below describe the preceding 49-file batch at its recorded revision.
+
 The user approved the listed corrections. **49 new mirrored improved scripts** have been created. Current final-file execution coverage: **49/49**; plain-skrub scoring: **49/49**; successful Stratum scoring: **28/49**. Superseded diagnostic runs are excluded by file hash.
 
 Originals under `pipelines/`, raw conversions under `skrubify/`, the 26 pre-existing improved scripts, and the 6 accepted raw fallbacks are preserved. The effective corpus is the 75 improved files plus those 6 raw fallbacks. The initial raw review remains [here](README.md).
@@ -81,7 +83,7 @@ Data: complete local input (3,367 training rows and 842 external test-reference 
 
 The false-if_else routing bug is reproduced with a 40-row standalone end-to-end pipeline: [error, cause, commands and complete Python](stratum_false_branch.md). Correct plain-skrub branches are retained. Small numerical differences in successful Stratum runs are shown explicitly below; engine score equality is not asserted.
 
-The largest observed successful-run difference is `ensemble0.py`: plain skrub `0.6651721830755908` versus Stratum `0.6652161514430013` (delta about `4.40e-5`). Its cause is not established; [scope, hashes, scores and reproduction commands](stratum_numerical_discrepancy.md) are recorded separately from the confirmed routing bug.
+One separately investigated successful-run difference is `ensemble0.py`: plain skrub `0.6651721830755908` versus Stratum `0.6652161514430013` (delta about `4.40e-5`). Its cause is not established; [scope, hashes, scores and reproduction commands](stratum_numerical_discrepancy.md) are recorded separately from the confirmed routing bug.
 
 - `1/ablation_1.py`: `RuntimeError: [fit_transform] Error processing 'PassthroughTransformer_fit_transform_train': Found array with 0 feature(s) (shape=(2693, 0)) while a minimum of 1 is required by GaussianRandomProjection.`
 - `1/ablation_2.py`: `RuntimeError: [fit_transform] Error processing 'PassthroughTransformer_fit_transform_train': Found array with 0 feature(s) (shape=(2693, 0)) while a minimum of 1 is required by SparseRandomProjection.`

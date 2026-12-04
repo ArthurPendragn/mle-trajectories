@@ -10,6 +10,12 @@ Read the [DataOps guide](../../../tools/skrub_dataops_summary.md), the
 [verification skill](../../../.agents/skills/verify-skrubify/SKILL.md) before a
 review. This document supplements those instructions.
 
+**Maintainer clarification, 2026-12-04:** prefer readable, representative user
+code. Expose operations when this is straightforward; hidden inner ensemble/CV
+work is acceptable when exposing it requires substantial adapter machinery.
+Plain-skrub correctness is the acceptance requirement for this task; Stratum
+failures and score differences are separate engine findings.
+
 ## 1. What a successful review must establish
 
 Check four properties independently:
@@ -18,10 +24,11 @@ Check four properties independently:
    explicitly identified leakage fixes and omitted output-only work.
 2. **Leakage:** every learned statistic and feature selection has the correct
    training scope; the scored rows do not influence fitting or early stopping.
-3. **Graph visibility:** independent learned operations have separate estimator
-   nodes, and stateless calculations appear as recorded operations.
-4. **Engine compatibility:** the same plain-skrub file runs on skrub and stratum,
-   with equivalent scores.
+3. **Graph visibility and readability:** expose independent operations where
+   ordinary recorded code suffices. Keep complex inner CV inside an estimator
+   when unrolling it would make the pipeline unnatural or substantially longer.
+4. **Engine compatibility:** record Stratum behavior separately from plain-skrub
+   acceptance, following the maintainer's clarification above.
 
 A plan can have the correct score while hiding substantial work in one node.
 A plan can build and still fail at scoring. Matching a previous rewrite proves
@@ -67,8 +74,11 @@ helper that **constructs** several recorded nodes is different from a helper
 wrapped in `skrub.deferred`, whose entire body executes inside one node.
 
 Keep genuinely learned operations in small estimators. Wrappers can adapt one
-model's API or implement work that recorded operations cannot express. Learning
-one statistic does not justify moving unrelated row-wise calculations into the
+model's API or retain a coherent ensemble with its inner CV. A fold loop inside
+such an estimator is not by itself a defect. Avoid splitting it into transformers
+that pass train/validation bundles, empty placeholders, and mode-dependent
+outputs solely to expose additional timing nodes. Learning one statistic does
+not justify moving unrelated, easily recorded row-wise calculations into the
 same estimator.
 
 For example, after preparing equally named and indexed `float32` frames:
@@ -182,10 +192,16 @@ fixing leakage; do not mechanically delete every `test.csv` read.
 
 ### Possible solution
 
-Unroll fixed inner folds at graph construction. Each inner fold should expose
-its own split, learned encodings/projections/scaling, early-stopping split where
-needed, and model nodes. The three corrected `train0_improve*` files provide
-examples using `InnerFold`, `SplitTransformer` and `FitOOF`.
+Use a normal internal fold loop when that is the clearest faithful expression.
+Keep an existing, readable `GetXY` + `fit_kwargs` pattern when it already
+expresses the splits clearly; accepting hidden inner CV does not require
+removing that familiar pattern.
+Unroll fixed inner folds at graph construction only when it stays simple and
+readable. `InnerFold`, `SplitTransformer` and `FitOOF` in earlier repairs are
+one possible implementation, not a required pattern or a template to copy
+automatically. Do not add hundreds of lines of adapter code just to expose a
+few more operations. The four later repairs were simplified on this basis;
+see the [current follow-up record](raw_review_2026_12_03/FOLLOWUP_REPAIRS_2026_12_04.md).
 
 Their inner OOF predictions learn blend weights on outer-training rows. The
 existing outer models still produce the predictions that are scored. Replacing
@@ -310,16 +326,18 @@ directory instead of editing the original script.
    against the actual code.
 3. **Save the pre-edit rewrite as a baseline.** This supports refactor-parity
    checks without changing the agent original or converter baseline.
-4. **Inspect the graph.** Confirm the rejected opaque node disappeared and
-   independent learned operations have their own nodes.
+4. **Inspect the graph and code together.** Expose independent operations where
+   doing so remains readable. Document intentional internal CV/ensemble work;
+   node count alone is not a quality measure.
 5. **Compare intermediate data.** Check training and held-out model inputs for
    values, missingness, feature names/order/dtypes and row indexes. Include
    threshold boundaries, test-only levels, unseen categories, singleton groups,
    zero/near-zero denominators, empty blocks and shuffled indexes as relevant.
 6. **Check the edit boundary.** Diff or AST comparison can establish that model
    parameters, scoring and unrelated preprocessing did not change.
-7. **Build and score.** A successful build alone is insufficient. Run the same
-   file on both engines, sequentially, using the same data and resource settings.
+7. **Build and score.** A successful build alone is insufficient. Score on plain
+   skrub. When checking Stratum, run the same file separately and sequentially
+   using the same data and resource settings; report engine defects separately.
 8. **Compare with the original separately.** Explain each changed result using
    an identified leakage fix or the exact metric aggregation difference.
 9. **Update the finding ledger.** Distinguish implemented, build-checked,

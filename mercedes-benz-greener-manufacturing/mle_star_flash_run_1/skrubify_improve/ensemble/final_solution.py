@@ -27,10 +27,11 @@ from skrub import selectors as s
 
 
 class PruneNumericColumns(TransformerMixin, BaseEstimator):
+    """Drop duplicate columns after the separate numeric constant selector."""
+
     def fit(self, X, y=None):
-        varying = X.loc[:, X.nunique() > 1]
         # Match the original tuple comparison and keep the first column in order.
-        keys = varying.apply(lambda col: tuple(col.values), result_type="reduce")
+        keys = X.apply(lambda col: tuple(col.values), result_type="reduce")
         self.columns_ = keys.index[~keys.duplicated()]
         return self
 
@@ -340,8 +341,10 @@ with skrub.config_context(eager_data_ops=False):
     # Frequency maps and label codes also include test rows. The scored
     # hold-out stays out of both. The inner OOF split is unchanged.
     numeric_selector = s.filter(lambda col: pd.api.types.is_numeric_dtype(col.dtype))
-    numeric = X.skb.select(numeric_selector).skb.apply(
-        PruneNumericColumns(), no_wrap=True
+    numeric = (
+        X.skb.select(numeric_selector)
+        .skb.select(s.filter(lambda col: col.nunique() > 1))
+        .skb.apply(PruneNumericColumns(), no_wrap=True)
     )
     categoricals = X.skb.select(~numeric_selector).astype(str)
     shared_columns = test_data.columns.intersection(categoricals.columns, sort=False)

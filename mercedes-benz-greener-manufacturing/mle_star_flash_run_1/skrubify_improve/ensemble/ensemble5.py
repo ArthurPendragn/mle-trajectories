@@ -21,15 +21,15 @@ from sklearn.model_selection import KFold, ShuffleSplit
 from sklearn.preprocessing import RobustScaler, StandardScaler
 from sklearn.random_projection import GaussianRandomProjection, SparseRandomProjection
 from sklearn.svm import SVR
+from skrub import selectors as s
 
 
 class PruneNumericColumns(TransformerMixin, BaseEstimator):
-    """Learn which numeric columns to keep, preserving their original order."""
+    """Drop duplicate numeric columns after the separate constant selector."""
 
     def fit(self, X, y=None):
         numeric = X.loc[:, X.dtypes.map(pd.api.types.is_numeric_dtype)]
-        constant = numeric.nunique() <= 1
-        candidates = numeric.loc[:, ~constant]
+        candidates = numeric
         duplicates = candidates.columns[:0]
         if candidates.shape[1]:
             # Use the original's tuple comparison, not an NA-equal comparison.
@@ -37,8 +37,7 @@ class PruneNumericColumns(TransformerMixin, BaseEstimator):
                 lambda col: tuple(col.values), result_type="reduce"
             )
             duplicates = keys.index[keys.duplicated(keep="first")]
-        dropped = numeric.columns[constant].append(duplicates)
-        self.columns_ = X.columns[~X.columns.isin(dropped)]
+        self.columns_ = X.columns[~X.columns.isin(duplicates)]
         return self
 
     def transform(self, X):
@@ -390,7 +389,10 @@ with skrub.config_context(eager_data_ops=False):
     # 3. Record preprocessing and fit the stack. Projections refit on the
     # outer training rows. Counts and label codes also include test rows.
     # The scored hold-out stays out of both. The inner OOF split is unchanged.
-    base = X.skb.apply(PruneNumericColumns(), no_wrap=True)
+    nonconstant = X.skb.select(s.filter(
+        lambda col: not pd.api.types.is_numeric_dtype(col.dtype) or col.nunique() > 1
+    ))
+    base = nonconstant.skb.apply(PruneNumericColumns(), no_wrap=True)
     is_numeric = base.dtypes.map(pd.api.types.is_numeric_dtype)
     raw_numeric = base.loc[:, is_numeric]
     categories = base.loc[:, ~is_numeric].astype(str)
