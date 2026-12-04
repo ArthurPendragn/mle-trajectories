@@ -1,10 +1,12 @@
 # Verification of the 22 pre-existing improved Mercedes-Benz pipelines
 
+> **Approved repairs completed:** all fourteen previously rejected plans have been corrected and verified; all 22 plans in this review now pass the task criteria. See [current changes, feature checks and final-file scores](APPROVED_REPAIRS.md). The source findings and verdicts below describe the pre-repair versions.
+
 Scope: the 75 improved pipelines minus the 49 previously repaired files and four recent follow-ups leaves these **22** exact paths. Three sub-agents independently covered disjoint groups of 9, 7 and 6 files, reading each original and improved plan in full. The parent coordinated runtime and checked the combined findings. No pipeline, original, converter output, or skill was edited.
 
 Acceptance follows the maintainer's task-specific overrides: run on **plain skrub**, retain source computation except identified leakage fixes and documented DataOps scoring adaptation, and expose operations where readable. Internal CV/ensemble nodes and existing split helpers are permitted. Stratum was not run and does not determine acceptance here.
 
-**Runtime checks in progress.** Current stage: `{'index': 6, 'file': '2/train0_improve2_sol2.py', 'stage': 'skrub'}`. Final acceptance awaits completed runtime and delta review; semantic rejections already established do not depend on execution.
+**Initial verdicts before repairs: 8 ACCEPT, 14 REJECT.** Builds: 22/22; successful plain-skrub scoring: 22/22; original scripts executed successfully: 22/22. A successful score does not clear a source mismatch.
 
 ## Findings
 
@@ -21,28 +23,28 @@ R² values are printed by each exact script on the complete local input. Origina
 
 | Improved path | Verdict | Build | Plain skrub R² | Original R² | Review |
 | --- | --- | --- | ---: | ---: | --- |
-| [1/train0_2.py](../1/train0_2.py) | **ACCEPT** | pass | 0.6624121126643224 | 0.661319751512115 | [details](semantic_train0.md) |
-| [2/train0_1_sol2.py](../2/train0_1_sol2.py) | **ACCEPT** | pass | 0.6567492885181495 | 0.6594881306059024 | [details](semantic_train0.md) |
-| [2/train0_2_sol2.py](../2/train0_2_sol2.py) | **REJECT** | pass | 0.6578511238997671 | 0.6604889494529637 | [details](semantic_train0.md) |
-| [2/train0_3_sol2.py](../2/train0_3_sol2.py) | **REJECT** | pass | 0.6510138865479758 | 0.6519401294380511 | [details](semantic_train0.md) |
-| [2/train0_improve0_sol2.py](../2/train0_improve0_sol2.py) | **ACCEPT** | pass | 0.5622203216731443 | 0.5575999313665548 | [details](semantic_train0.md) |
-| [2/train0_improve2_sol2.py](../2/train0_improve2_sol2.py) | **REJECT** | pass | — | — | [details](semantic_train0.md) |
-| [2/train0_improve3_sol2.py](../2/train0_improve3_sol2.py) | **REJECT** | pending | — | — | [details](semantic_train0.md) |
-| [2/train0_improve4_sol2.py](../2/train0_improve4_sol2.py) | **REJECT** | pending | — | — | [details](semantic_train0.md) |
-| [2/train0_sol2.py](../2/train0_sol2.py) | **ACCEPT_PENDING_RUNTIME** | pending | — | — | [details](semantic_train0.md) |
-| [2/train1_improve0_sol2.py](../2/train1_improve0_sol2.py) | **REJECT** | pending | — | — | [details](semantic_train1.md) |
-| [2/train1_improve1_sol2.py](../2/train1_improve1_sol2.py) | **REJECT** | pending | — | — | [details](semantic_train1.md) |
-| [2/train1_improve2_sol2.py](../2/train1_improve2_sol2.py) | **REJECT** | pending | — | — | [details](semantic_train1.md) |
-| [2/train1_improve3_sol2.py](../2/train1_improve3_sol2.py) | **REJECT** | pending | — | — | [details](semantic_train1.md) |
-| [2/train1_improve4_sol2.py](../2/train1_improve4_sol2.py) | **REJECT** | pending | — | — | [details](semantic_train1.md) |
-| [2/train1_sol2.py](../2/train1_sol2.py) | **REJECT** | pending | — | — | [details](semantic_train1.md) |
-| [2/train2_improve1_sol2.py](../2/train2_improve1_sol2.py) | **REJECT** | pending | — | — | [details](semantic_train1.md) |
-| [2/train3_improve2_sol2.py](../2/train3_improve2_sol2.py) | **REJECT** | pending | — | — | [details](semantic_ensembles.md) |
-| [2/train3_sol2.py](../2/train3_sol2.py) | **REJECT** | pending | — | — | [details](semantic_ensembles.md) |
-| [ensemble/ensemble1.py](../ensemble/ensemble1.py) | **ACCEPT_PENDING_RUNTIME** | pending | — | — | [details](semantic_ensembles.md) |
-| [ensemble/ensemble2.py](../ensemble/ensemble2.py) | **ACCEPT_PENDING_RUNTIME** | pending | — | — | [details](semantic_ensembles.md) |
-| [ensemble/ensemble3.py](../ensemble/ensemble3.py) | **ACCEPT_PENDING_RUNTIME** | pending | — | — | [details](semantic_ensembles.md) |
-| [ensemble/ensemble4.py](../ensemble/ensemble4.py) | **ACCEPT_PENDING_RUNTIME** | pending | — | — | [details](semantic_ensembles.md) |
+| [1/train0_2.py](../1/train0_2.py) | **ACCEPT** | pass | 0.6624121126643224 | 0.661319751512115 | [details](semantic_train0.md#file-1-train0_2-py) |
+| [2/train0_1_sol2.py](../2/train0_1_sol2.py) | **ACCEPT** | pass | 0.6567492885181495 | 0.6594881306059024 | [details](semantic_train0.md#file-2-train0_1_sol2-py) |
+| [2/train0_2_sol2.py](../2/train0_2_sol2.py) | **REJECT** | pass | 0.6578511238997671 | 0.6604889494529637 | [details](semantic_train0.md#file-2-train0_2_sol2-py) |
+| [2/train0_3_sol2.py](../2/train0_3_sol2.py) | **REJECT** | pass | 0.6510138865479758 | 0.6519401294380511 | [details](semantic_train0.md#file-2-train0_3_sol2-py) |
+| [2/train0_improve0_sol2.py](../2/train0_improve0_sol2.py) | **ACCEPT** | pass | 0.5622203216731443 | 0.5575999313665548 | [details](semantic_train0.md#file-2-train0_improve0_sol2-py) |
+| [2/train0_improve2_sol2.py](../2/train0_improve2_sol2.py) | **REJECT** | pass | 0.5619860657402811 | 0.5582640346585899 | [details](semantic_train0.md#file-2-train0_improve2_sol2-py) |
+| [2/train0_improve3_sol2.py](../2/train0_improve3_sol2.py) | **REJECT** | pass | 0.5630046919823426 | 0.5575167015795169 | [details](semantic_train0.md#file-2-train0_improve3_sol2-py) |
+| [2/train0_improve4_sol2.py](../2/train0_improve4_sol2.py) | **REJECT** | pass | 0.5635427374919538 | 0.5596938648114431 | [details](semantic_train0.md#file-2-train0_improve4_sol2-py) |
+| [2/train0_sol2.py](../2/train0_sol2.py) | **ACCEPT** | pass | 0.6567492885181495 | 0.6594881306059024 | [details](semantic_train0.md#file-2-train0_sol2-py) |
+| [2/train1_improve0_sol2.py](../2/train1_improve0_sol2.py) | **REJECT** | pass | 0.6589816051876786 | 0.6601930166744177 | [details](semantic_train1.md#file-2-train1_improve0_sol2-py) |
+| [2/train1_improve1_sol2.py](../2/train1_improve1_sol2.py) | **REJECT** | pass | 0.6574344972442718 | 0.6587165010137918 | [details](semantic_train1.md#file-2-train1_improve1_sol2-py) |
+| [2/train1_improve2_sol2.py](../2/train1_improve2_sol2.py) | **REJECT** | pass | 0.6560924967523893 | 0.6602550432398859 | [details](semantic_train1.md#file-2-train1_improve2_sol2-py) |
+| [2/train1_improve3_sol2.py](../2/train1_improve3_sol2.py) | **REJECT** | pass | 0.6545825214343949 | 0.6564389018107304 | [details](semantic_train1.md#file-2-train1_improve3_sol2-py) |
+| [2/train1_improve4_sol2.py](../2/train1_improve4_sol2.py) | **REJECT** | pass | 0.6533403988291333 | 0.6559633163838208 | [details](semantic_train1.md#file-2-train1_improve4_sol2-py) |
+| [2/train1_sol2.py](../2/train1_sol2.py) | **REJECT** | pass | 0.6567492885181495 | 0.6594881306059024 | [details](semantic_train1.md#file-2-train1_sol2-py) |
+| [2/train2_improve1_sol2.py](../2/train2_improve1_sol2.py) | **REJECT** | pass | 0.6581155141969232 | 0.6602168062099822 | [details](semantic_train1.md#file-2-train2_improve1_sol2-py) |
+| [2/train3_improve2_sol2.py](../2/train3_improve2_sol2.py) | **REJECT** | pass | 0.6564341198197354 | 0.6606732205306493 | [details](semantic_ensembles.md#file-2-train3_improve2_sol2-py) |
+| [2/train3_sol2.py](../2/train3_sol2.py) | **REJECT** | pass | 0.6560924967523893 | 0.6602550432398859 | [details](semantic_ensembles.md#file-2-train3_sol2-py) |
+| [ensemble/ensemble1.py](../ensemble/ensemble1.py) | **ACCEPT** | pass | 0.6617014753878707 | 0.6619799266508448 | [details](semantic_ensembles.md#file-ensemble-ensemble1-py) |
+| [ensemble/ensemble2.py](../ensemble/ensemble2.py) | **ACCEPT** | pass | 0.6655904935181813 | 0.6623189688142032 | [details](semantic_ensembles.md#file-ensemble-ensemble2-py) |
+| [ensemble/ensemble3.py](../ensemble/ensemble3.py) | **ACCEPT** | pass | 0.6638641291421219 | 0.6638641291324167 | [details](semantic_ensembles.md#file-ensemble-ensemble3-py) |
+| [ensemble/ensemble4.py](../ensemble/ensemble4.py) | **ACCEPT** | pass | 0.6638912393457248 | 0.6638928093964731 | [details](semantic_ensembles.md#file-ensemble-ensemble4-py) |
 
 ## Score interpretation
 
@@ -50,7 +52,7 @@ Every source-to-plan change must be justified by the paired code review. Most or
 
 For source scripts that report pooled OOF R², DataOps reports the mean of per-fold R². **R² is nonadditive:** even with identical predictions and equally sized folds, pooled R² and mean fold R² can differ materially because fold target means and variances differ. Do not describe that gap as universally `~1e-9` rounding. This scoring adaptation is recorded separately from changed prediction paths.
 
-`ensemble/ensemble3.py` has no intentional scored-computation deviation or identified leakage fix. Its source comparison therefore requires numerical agreement or a separately established explanation; it cannot use an unspecified leak fix to excuse a difference.
+`ensemble/ensemble3.py` has no intentional scored-computation deviation or identified leakage fix. Plain skrub gives `0.6638641291421219` versus source `0.6638641291324167`, an absolute difference of `9.71e-12`. The source review and this direct numerical agreement support acceptance; no unspecified leakage correction is invoked.
 
 ## Boundary and feature evidence
 
@@ -60,7 +62,7 @@ The null probe demonstrates source frequencies `{a: .5, z: .5}` versus rewritten
 
 ## Reproduction and identities
 
-Baseline commit, installed versions, exact input hashes and file manifest are in [metadata.json](metadata.json) and [manifest.json](manifest.json). [results.json](results.json) contains each source/plan SHA-256, structural check, complete parsed score lists, timings, exit statuses and log paths. Full stdout/stderr logs for both script variants are under [logs](logs/).
+Review-start baseline commit, installed versions, exact input hashes and file manifest are in [metadata.json](metadata.json) and [manifest.json](manifest.json). [results.json](results.json) contains each source/plan SHA-256, structural check, complete parsed score lists, timings, exit statuses and log paths. Full stdout/stderr logs for both script variants are under [logs](logs/).
 
 Full local input contains 3,367 labeled rows and 842 external test-reference rows. Every native scoring stage ran **serially** in an isolated temporary working directory whose `input/` symlink pointed to the complete dataset. Original submission files and CatBoost outputs remained there. Both stages inherited the same external resource limits: `OMP_NUM_THREADS=2`, `OPENBLAS_NUM_THREADS=2`, `MKL_NUM_THREADS=2`, `LOKY_MAX_CPU_COUNT=2`. No estimator thread or model parameter was changed. A per-stage 1,800-second timeout would be inconclusive rather than a semantic rejection.
 
@@ -76,3 +78,5 @@ PYTHONPATH=tools .venv/bin/python -m skrubify --check \
 ```
 
 The orchestration artifacts remain in `/tmp/mercedes-review-22`. Findings are report-only. Proposed repairs require the user's approval and must preserve the existing leakage fixes; they should use the readable patterns already present rather than another forced inner-fold expansion.
+
+Final preservation check: every reviewed plan/source SHA-256 and both input CSV hashes still match the tested contents. The report directory is the only working-tree change made by this verification.

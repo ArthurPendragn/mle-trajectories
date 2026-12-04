@@ -10,11 +10,43 @@ from sklearn.cluster import MiniBatchKMeans
 from sklearn.decomposition import NMF, PCA, FactorAnalysis, FastICA, TruncatedSVD
 from sklearn.impute import SimpleImputer
 from sklearn.model_selection import ShuffleSplit, train_test_split
-from sklearn.preprocessing import MinMaxScaler, OneHotEncoder, OrdinalEncoder
+from sklearn.preprocessing import LabelEncoder, MinMaxScaler, OneHotEncoder
+from sklearn.utils.validation import column_or_1d
 from sklearn.random_projection import GaussianRandomProjection
 
 
 concat = skrub.deferred(pd.concat)
+
+
+class FoldLabelEncoder(TransformerMixin, BaseEstimator):
+    """Keep the source's two label-fitting branches, excluding scored rows."""
+
+    def fit(self, X, y=None, *, test_values):
+        self.encoders_ = {}
+        for col in X.columns:
+            encoder = LabelEncoder()
+            if col in test_values.columns:
+                # Preserve the source's Python-list coercion of the union,
+                # including its missing-label behavior, in this branch only.
+                values = list(set(X[col]).union(set(test_values[col])))
+                encoder.fit(values)
+            else:
+                encoder.fit(X[col])
+            self.encoders_[col] = encoder
+        return self
+
+    def fit_transform(self, X, y=None, *, test_values):
+        return self.fit(X, y, test_values=test_values).transform(X)
+
+    def transform(self, X):
+        result = {}
+        for col, encoder in self.encoders_.items():
+            # Keep source missing-label coercion, using unbounded strings so
+            # an unknown long label cannot truncate to a known class prefix.
+            dtype = str if encoder.classes_.dtype.kind in "US" else object
+            values = column_or_1d(X[col], dtype=dtype)
+            result[col] = pd.Index(encoder.classes_).get_indexer(values)
+        return pd.DataFrame(result, index=X.index, columns=X.columns, dtype=np.int64)
 
 
 class OptionalColumns(TransformerMixin, BaseEstimator):
@@ -233,8 +265,10 @@ def blend_predictions(cb_prediction, xgb_prediction, mode):
 
 
 with skrub.config_context(eager_data_ops=False):
-    # 1. Load data. Omit the optional test-file read and submission code.
+    # 1. Load data. Keep the external test vocabulary used during scoring;
+    #    omit test predictions and submission code.
     data = skrub.as_data_op("./input/train.csv").skb.apply_func(pd.read_csv)
+    test_data = skrub.as_data_op("./input/test.csv").skb.apply_func(pd.read_csv)
 
     # 2. Mark the raw target and reproduce the original single 80/20 hold-out.
     y = data["y"].skb.mark_as_y()
@@ -248,8 +282,8 @@ with skrub.config_context(eager_data_ops=False):
     # table. Include booleans in the numeric block, as is_numeric_dtype does.
     numeric = X.select_dtypes(include=[np.number, "bool"], exclude=["timedelta"])
     categorical = X.drop(columns=numeric.columns)
-    # Preserve the original stringification of CSV missing values as "nan".
-    cat_strings = categorical.astype(object).fillna("nan").astype(str)
+    # Keep source pandas 3 missingness for OHE, group keys and pair keys.
+    cat_strings = categorical.astype(str)
 
     num_clean = numeric.skb.apply(
         OptionalColumns(SimpleImputer(strategy="median", keep_empty_features=True)),
@@ -362,16 +396,14 @@ with skrub.config_context(eager_data_ops=False):
     cb_raw = concat([numeric, cat_strings], axis=1)[X.columns]
     X_cb = concat([cb_raw, geometry], axis=1)
 
-    # OrdinalEncoder uses the same sorted codes as LabelEncoder for known strings.
-    # Learn the vocabulary on training rows only; give unseen values code -1
-    # rather than inspecting the scored rows or the external test table.
+    # Preserve external test levels but exclude outer scored rows from the
+    # labeled vocabulary. Keep both missing-label branches; unknowns get -1.
+    shared_columns = test_data.columns.intersection(cat_strings.columns, sort=False)
+    test_values = test_data[shared_columns].astype(str)
     cat_labels = cat_strings.skb.apply(
-        OptionalColumns(
-            OrdinalEncoder(
-                handle_unknown="use_encoded_value", unknown_value=-1, dtype=np.int64
-            )
-        ),
+        FoldLabelEncoder(),
         no_wrap=True,
+        fit_transform_kwargs={"test_values": test_values},
     )
     xgb_raw = concat([numeric, cat_labels], axis=1)[X.columns]
     X_xgb = concat([xgb_raw, geometry], axis=1).apply(pd.to_numeric, errors="coerce").fillna(0)

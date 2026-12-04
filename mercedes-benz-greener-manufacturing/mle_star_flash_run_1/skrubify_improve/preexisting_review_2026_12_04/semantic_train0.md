@@ -1,3 +1,5 @@
+> **Historical source review:** the findings below have now been repaired. See [the approved repairs and current validation](APPROVED_REPAIRS.md). Code line references and verdicts here apply to the pre-repair hashes in results.json.
+
 > Semantic sub-review. Final runtime results and verdicts are in [the combined review](README.md). References below are relative to the run root.
 
 # Read-only verification of the nine train0 plans
@@ -7,9 +9,14 @@ Every citation below is `startLine:endLine:path`, relative to that root unless e
 
 The task-specific overrides apply: plain skrub is required, Stratum was not run and does not determine the verdict; internal CV, ensembles, and existing split helper classes are permitted. These are single-configuration plans: none invents extra variants. All mark raw y, preserve original feature row order, and use the exact source holdout or shuffled five-fold split. All use R². Dropped test predictions/submission writing are outside the scored computation; retained test.csv reads supply the original external vocabulary and must remain.
 
-Current disposition: **3 ACCEPT**, **5 REJECT**, **1 NEEDS RUNTIME**. ACCEPT means the static computation is faithful apart from specifically identified leak fixes and a successful plain-skrub score is available for that exact pair; one byte-identical duplicate is noted as pending its own central execution below. Native-matrix changes are real changes in the fitting path even when a score delta has not been isolated.
+Final disposition: **4 ACCEPT**, **5 REJECT**. All nine exact plans and originals ran successfully. Native-matrix changes are fitting-path changes even when their isolated numerical effect has not been measured.
+
+<a id="file-1-train0_2-py"></a>
 
 ## 1/train0_2.py — ACCEPT
+
+**Verified runtime:** plain skrub `0.6624121126643224`, original `0.661319751512115`, delta `+0.001092361152207455`; both exit 0. [Plan log](logs/1__train0_2.py.skrub.txt), [original log](logs/1__train0_2.py.original.txt).
+
 
 Original: `pipelines/1/train0_2.py`; plan: `skrubify_improve/1/train0_2.py`.
 
@@ -27,7 +34,12 @@ Original: `pipelines/1/train0_2.py`; plan: `skrubify_improve/1/train0_2.py`.
 
 **Proposed edits:** none. Internal stacking remains readable existing model code, permitted by the override.
 
+<a id="file-2-train0_1_sol2-py"></a>
+
 ## 2/train0_1_sol2.py — ACCEPT
+
+**Verified runtime:** plain skrub `0.6567492885181495`, original `0.6594881306059024`, delta `-0.0027388420877528796`; both exit 0. [Plan log](logs/2__train0_1_sol2.py.skrub.txt), [original log](logs/2__train0_1_sol2.py.original.txt).
+
 
 Original: `pipelines/2/train0_1_sol2.py`; plan: `skrubify_improve/2/train0_1_sol2.py`.
 
@@ -44,7 +56,12 @@ Original: `pipelines/2/train0_1_sol2.py`; plan: `skrubify_improve/2/train0_1_sol
 
 **Proposed edits:** none. DMatrix/full-booster subclass is substantive and keeps native behavior; blindly replacing it with ordinary XGBRegressor would change the prediction path.
 
+<a id="file-2-train0_2_sol2-py"></a>
+
 ## 2/train0_2_sol2.py — REJECT
+
+**Verified runtime:** plain skrub `0.6578511238997671`, original `0.6604889494529637`, delta `-0.0026378255531965822`; both exit 0. [Plan log](logs/2__train0_2_sol2.py.skrub.txt), [original log](logs/2__train0_2_sol2.py.original.txt).
+
 
 Original: `pipelines/2/train0_2_sol2.py`; plan: `skrubify_improve/2/train0_2_sol2.py`.
 
@@ -56,7 +73,12 @@ Original: `pipelines/2/train0_2_sol2.py`; plan: `skrubify_improve/2/train0_2_sol
 
 **Runtime, central full data:** plain skrub `0.6578511238997671`; original `0.6604889494529637`; delta `-0.0026378255531966`; both exit 0. Current data is null-free, so this run exercises the accepted vocabulary/stopping changes but cannot remove the static null mismatch. Proposed edit: remove the two categorical `.fillna("nan")` additions while retaining numeric `.fillna(0)` and the existing FoldLabelEncoder missing-level handling. Do not edit the original.
 
+<a id="file-2-train0_3_sol2-py"></a>
+
 ## 2/train0_3_sol2.py — REJECT
+
+**Verified runtime:** plain skrub `0.6510138865479758`, original `0.6519401294380511`, delta `-0.00092624289007536831`; both exit 0. [Plan log](logs/2__train0_3_sol2.py.skrub.txt), [original log](logs/2__train0_3_sol2.py.original.txt).
+
 
 Original: `pipelines/2/train0_3_sol2.py`; plan: `skrubify_improve/2/train0_3_sol2.py`.
 
@@ -68,11 +90,16 @@ Original: `pipelines/2/train0_3_sol2.py`; plan: `skrubify_improve/2/train0_3_sol
 
 **Runtime, central full data:** plain skrub `0.6510138865479758`; original `0.6519401294380511`; delta `-0.0009262428900753`; both exit 0. The CLI would call this close, but current data is null-free, so that does not exercise or cure the categorical-null mismatch. Vocabulary and stopping corrections explain why exact equality is not required. Proposed edit: remove only the two added categorical null fills.
 
-## 2/train0_improve0_sol2.py — NEEDS RUNTIME
+<a id="file-2-train0_improve0_sol2-py"></a>
+
+## 2/train0_improve0_sol2.py — ACCEPT
+
+**Verified runtime:** plain skrub `0.5622203216731443`, original `0.5575999313665548`, delta `+0.0046203903065894503`; both exit 0. [Plan log](logs/2__train0_improve0_sol2.py.skrub.txt), [original log](logs/2__train0_improve0_sol2.py.original.txt).
+
 
 Original: `pipelines/2/train0_improve0_sol2.py`; plan: `skrubify_improve/2/train0_improve0_sol2.py`.
 
-**Replica:** Static review finds only justified leak fixes and the documented fold-score aggregation difference. Plain-skrub execution remains required before acceptance. No scored-fold leakage found.
+**Replica:** Static review finds only justified leak fixes and the documented fold-score aggregation difference. Successful plain-skrub execution is recorded above. No scored-fold leakage found.
 
 **Same:** Source KFold(5,shuffle=True,random_state=42) L140-142 is plan L353-358; marks retain raw y/drop ID. Source CatBoost/XGB L184-224 and plan L230-274 retain 1200/1500 caps, .02/.008 learning rates, depth4/3, l2=5 and alpha2/lambda5, subsampling and hist/rmse, and patience50. Source per-fold seeds `42+fold` at L191/L213 are recovered by plan `held_out_seed` L133-147 from the omitted KFold block, including unequal fold sizes; inner learners reset their local row indices before reconstructing their local folds (plan L288-318). XGB explicitly preserves ordinary DMatrix training and all retained trees at plan L118-130. Decomposition capped width min(10,n_features), numeric-only input, seed42, ICA max_iter1000, and PCA/ICA/TSVD appended named order are kept at plan L61-86/L202-216. SLSQP initial [.5,.5], [0,1] bounds and sum-to-one constraint are kept at plan L329-340; prediction order remains CB then XGB.
 
@@ -85,9 +112,14 @@ Original: `pipelines/2/train0_improve0_sol2.py`; plan: `skrubify_improve/2/train
 
 **Metric aggregation:** source pooled OOF R² L249-250 becomes mean outer-fold R² at plan L373-376. This is the documented DataOps fold-aggregation adaptation, but R² is not additive; the numerical difference can be appreciable even for equal fold sizes, because each fold has a different target variance/mean. Do not explain its delta as merely ~1e-9 unequal-row rounding. All leak corrections above also change predictions.
 
-**Proposed edits:** none from static inspection; merge central runtime evidence. Internal SLSQP/OOF code is permitted by task override.
+**Proposed edits:** none; source review and native execution pass. Internal SLSQP/OOF code is permitted by task override.
+
+<a id="file-2-train0_improve2_sol2-py"></a>
 
 ## 2/train0_improve2_sol2.py — REJECT
+
+**Verified runtime:** plain skrub `0.5619860657402811`, original `0.5582640346585899`, delta `+0.0037220310816912239`; both exit 0. [Plan log](logs/2__train0_improve2_sol2.py.skrub.txt), [original log](logs/2__train0_improve2_sol2.py.original.txt).
+
 
 Original: `pipelines/2/train0_improve2_sol2.py`; plan: `skrubify_improve/2/train0_improve2_sol2.py`.
 
@@ -103,7 +135,12 @@ Original: `pipelines/2/train0_improve2_sol2.py`; plan: `skrubify_improve/2/train
 
 **Proposed edits:** restore ordinary DMatrix creation in AllTreesXGB (as done in the accepted baseline plan), preserve exact native retained-tree prediction; use test/feature column intersection for inner vocabulary. Runtime alone does not excuse a changed path.
 
+<a id="file-2-train0_improve3_sol2-py"></a>
+
 ## 2/train0_improve3_sol2.py — REJECT
+
+**Verified runtime:** plain skrub `0.5630046919823426`, original `0.5575167015795169`, delta `+0.0054879904028256599`; both exit 0. [Plan log](logs/2__train0_improve3_sol2.py.skrub.txt), [original log](logs/2__train0_improve3_sol2.py.original.txt).
+
 
 Original: `pipelines/2/train0_improve3_sol2.py`; plan: `skrubify_improve/2/train0_improve3_sol2.py`.
 
@@ -119,7 +156,12 @@ Original: `pipelines/2/train0_improve3_sol2.py`; plan: `skrubify_improve/2/train
 
 **Proposed edits:** native DMatrix override; union the original nonnumeric cat_features into the predicate; preserve original test-column handling. Retain the intentionally odd precedence behavior for the remainder.
 
+<a id="file-2-train0_improve4_sol2-py"></a>
+
 ## 2/train0_improve4_sol2.py — REJECT
+
+**Verified runtime:** plain skrub `0.5635427374919538`, original `0.5596938648114431`, delta `+0.0038488726805107065`; both exit 0. [Plan log](logs/2__train0_improve4_sol2.py.skrub.txt), [original log](logs/2__train0_improve4_sol2.py.original.txt).
+
 
 Original: `pipelines/2/train0_improve4_sol2.py`; plan: `skrubify_improve/2/train0_improve4_sol2.py`.
 
@@ -133,7 +175,12 @@ Original: `pipelines/2/train0_improve4_sol2.py`; plan: `skrubify_improve/2/train
 
 **Proposed edits:** restore native DMatrix and shared-column handling for inner vocabulary. No additional target/model redesign.
 
-## 2/train0_sol2.py — ACCEPT (exact duplicate; central duplicate execution pending)
+<a id="file-2-train0_sol2-py"></a>
+
+## 2/train0_sol2.py — ACCEPT
+
+**Verified runtime:** plain skrub `0.6567492885181495`, original `0.6594881306059024`, delta `-0.0027388420877528796`; both exit 0. [Plan log](logs/2__train0_sol2.py.skrub.txt), [original log](logs/2__train0_sol2.py.original.txt).
+
 
 Original: `pipelines/2/train0_sol2.py`; plan: `skrubify_improve/2/train0_sol2.py`.
 
@@ -141,7 +188,7 @@ Both files were read in full and paired to this exact original. The original byt
 
 Specifically, source full-table/test LabelEncoder L50-60 becomes plan fold+test sorted codes L12-48/L116-126; source CatBoost/XGB stopping on scored holdout L88/L106-112 becomes plan matching training-only split L135-184; exact original DMatrix training and full-booster prediction are retained by plan L76-85. Same 0.5 blend, same R², no residual scored-fold leak found. Submission/test prediction output is the only dropped nonscoring work.
 
-**Runtime:** exact duplicate computation already ran centrally for train0_1_sol2: plan `0.6567492885181495`, source `0.6594881306059024`, delta `-0.0027388420877529`, both exit 0. Parent is running the exact path separately as part of the batch and should merge that entry when available. This is not a substituted sibling source comparison: byte equality was independently checked for both originals and both plans after reading the exact originals.
+**Runtime:** exact duplicate computation already ran centrally for train0_1_sol2: plan `0.6567492885181495`, source `0.6594881306059024`, delta `-0.0027388420877529`, both exit 0. The exact path also ran successfully with those same scores, as recorded above. This is not a substituted sibling source comparison: byte equality was independently checked for both originals and both plans after reading the exact originals.
 
 **Proposed edits:** none.
 
@@ -156,4 +203,4 @@ pd.Series(['a', np.nan, 'z']).astype(str).fillna('nan')  -> ['a', 'nan', 'z']
 
 This confirms the two categorical null fills are actual semantic changes, not harmless compatibility boilerplate. The exact native XGBoost baseline plans explicitly override DMatrix creation, so the three AllTreesXGB omissions are concrete, actionable source-path inconsistencies.
 
-Only proposed repairs: remove the four added categorical null fills across train0_2/train0_3; restore ordinary DMatrix training in the three improve2/3/4 AllTreesXGB classes; restore improve3's initial nonnumeric categorical union; preserve inner test-column vocabulary semantics. No changes were applied. Parent merges serial plain-skrub runtime into the above dispositions; Stratum is intentionally out of scope. A runtime score cannot override any cited non-leak discrepancy.
+Only proposed repairs: remove the four added categorical null fills across train0_2/train0_3; restore ordinary DMatrix training in the three improve2/3/4 AllTreesXGB classes; restore improve3's initial nonnumeric categorical union; preserve inner test-column vocabulary semantics. No changes were applied. Serial plain-skrub runtime has been merged into the dispositions above; Stratum is intentionally out of scope. A runtime score cannot override any cited non-leak discrepancy.

@@ -1,0 +1,234 @@
+"""Run serially: exact source encoder, source predicates and DMatrix contract probes."""
+import importlib.util
+from pathlib import Path
+from unittest.mock import patch
+import numpy as np
+import pandas as pd
+import skrub
+from sklearn.preprocessing import LabelEncoder
+
+ROOT = Path('/home/tim/mle-trajectories/mercedes-benz-greener-manufacturing/mle_star_flash_run_1')
+NAMES = ['train0_2_sol2.py', 'train0_3_sol2.py', 'train0_improve2_sol2.py', 'train0_improve3_sol2.py', 'train0_improve4_sol2.py']
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location('probe_' + name[:-3], ROOT / 'skrubify_improve/2' / name)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def source_fit(name, X, test):
+    """The exact LE input branch from each original, with leakage scope corrected."""
+    encoders = {}
+    for col in X.columns:
+        le = LabelEncoder()
+        if col in test.columns:
+            if name == 'train0_improve3_sol2.py':
+                le.fit(list(X[col]) + list(test[col]))
+            else:
+                le.fit(list(set(X[col]).union(set(test[col]))))
+        else:
+            le.fit(X[col])
+        encoders[col] = le
+    return encoders
+
+
+def expected_transform(encoders, X):
+    columns = {}
+    for col, le in encoders.items():
+        # Exercise sklearn's actual transform for every known class. Unknown
+        # fold-only values have the approved -1 leak-fix fallback.
+        dtype = str if le.classes_.dtype.kind == "U" else le.classes_.dtype
+        values = np.asarray(X[col], dtype=dtype)
+        result = []
+        for value in values:
+            try:
+                result.append(int(le.transform(np.asarray([value], dtype=le.classes_.dtype))[0]))
+            except ValueError:
+                result.append(-1)
+        columns[col] = result
+    return pd.DataFrame(columns, index=X.index).astype(np.int64)
+
+
+def probe_encoders(name, mod):
+    X = pd.DataFrame({'present': ['a', np.nan, 'nan', 'z'],
+                      'absent': ['a', np.nan, 'nan', 'z'],
+                      'no_missing': ['a', 'b', 'a', 'b']}).astype(str)
+    test = pd.DataFrame({'present': ['test', np.nan, 'nan'], 'no_missing': ['b', 'test', 'a']}).astype(str)
+    validation = pd.DataFrame({'present': ['unseen', np.nan, 'nan', 'a'],
+                               'absent': ['unseen', np.nan, 'nan', 'a'],
+                               'no_missing': ['unseen', np.nan, 'a', 'b']}).astype(str)
+    expected = source_fit(name, X, test)
+    encoder = mod.FoldLabelEncoder().fit(X, test_values=test)
+    pd.testing.assert_frame_equal(encoder.transform(X), expected_transform(expected, X))
+    pd.testing.assert_frame_equal(encoder.transform(validation), expected_transform(expected, validation))
+    # With test union, missing and literal nan share a source code. Without
+    # that counterpart, the Series branch has a separate terminal missing code.
+    result = encoder.transform(X)
+    assert result.loc[1, 'present'] == result.loc[2, 'present']
+    assert result.loc[1, 'absent'] != result.loc[2, 'absent']
+    assert encoder.transform(validation).loc[0].eq(-1).all()
+    assert encoder.transform(validation).loc[1, 'no_missing'] == -1
+    pd.testing.assert_frame_equal(mod.FoldLabelEncoder().fit(X.iloc[:, :0], test_values=test.iloc[:, :0]).transform(X.iloc[:, :0]), X.iloc[:, :0])
+    short = pd.DataFrame({'c': ['a', 'b']}).astype(str)
+    prefix = mod.FoldLabelEncoder().fit(short, test_values=short)
+    assert prefix.transform(pd.DataFrame({'c': ['ax']})).iloc[0, 0] == -1
+    print(name, 'source LabelEncoder parity: PASS (true/literal nan, known/unseen missing, missing test columns)')
+
+
+def source_cat_columns(X):
+    initial_nonnumeric = [c for c in X if not pd.api.types.is_numeric_dtype(X[c])]
+    cb = X.copy()
+    for col in initial_nonnumeric:
+        cb[col] = cb[col].astype(str)
+    cats = [col for col in cb if cb[col].dtype == 'object'
+            or str(col).startswith('X') and cb[col].dtype not in [np.number, int, float]
+            or isinstance(col, str) and col in ['X0', 'X1', 'X2', 'X3', 'X4', 'X5', 'X6', 'X8', 'cat_features']]
+    for col in initial_nonnumeric:
+        if col not in cats:
+            cats.append(col)
+    return cats
+
+
+def fixture():
+    n = 24
+    return pd.DataFrame({'plain': pd.Series(['a', np.nan, 'nan', 'z'] * 6, dtype='string'),
+                         'Xcat': ['b', 'a', 'nan', 'z'] * 6,
+                         'X0': [0, 1, 2, 1] * 6,
+                         'binary': [0, 1] * 12,
+                         'number': np.arange(n) * 0.25})
+
+
+def probe_predicate(mod):
+    X = fixture()
+    with skrub.config_context(eager_data_ops=False):
+        cols = mod.improve3_cat_columns(skrub.as_data_op(X))
+    actual = cols.skb.eval().tolist()
+    assert actual == source_cat_columns(X), (actual, source_cat_columns(X))
+    assert actual == ['Xcat', 'X0', 'plain'], actual
+    assert not mod.is_improve3_categorical(X['plain'])
+    print('improve3 source predicate union and appended categorical order: PASS', actual)
+
+
+class NoFitComponents:
+    """Replace unrelated projection fits while evaluating vocabulary dependencies."""
+    def fit_transform(self, X, y=None):
+        return X.copy()
+    def transform(self, X):
+        return X.copy()
+    def get_params(self, deep=True):
+        return {}
+    def set_params(self, **params):
+        return self
+
+
+def probe_graph_vocabulary(name, mod):
+    X = fixture()
+    test = X.iloc[:5].reset_index(drop=True).copy()
+    test.loc[0, 'Xcat'] = 'test_only'
+    y = pd.Series(np.linspace(80, 120, len(X)), index=X.index)
+    original_encoder = mod.FoldLabelEncoder
+    class CaptureEncoder(original_encoder):
+        def fit(self, X, y=None, *, test_values):
+            result = super().fit(X, y, test_values=test_values)
+            self.capture_train_ = X.copy()
+            self.capture_test_ = test_values.copy()
+            self.capture_codes_ = self.transform(X)
+            return result
+    for missing_test in [False, True]:
+        ref = test.drop(columns=['plain']) if missing_test else test
+        data = X.assign(ID=np.arange(len(X)), y=y)
+        test_data = ref.assign(ID=np.arange(len(ref)))
+        def read_csv(path, *args, **kwargs):
+            return data.copy() if str(path).endswith('train.csv') else test_data.copy()
+        # Rebuild with the capture encoder, preserving the real graph's reads.
+        with patch.object(mod, 'FoldLabelEncoder', CaptureEncoder):
+            code = (ROOT / 'skrubify_improve/2' / name).read_text()
+            # Execute only the plan block in the existing module environment.
+            start = code.index('with skrub.config_context(eager_data_ops=False):')
+            plan = code[start:]
+            saved_name = mod.__dict__['__name__']
+            with patch.object(pd, 'read_csv', read_csv):
+                exec(compile(plan, name, 'exec'), mod.__dict__)
+                node_name = {'train0_2_sol2.py': 'codes', 'train0_3_sol2.py': 'encoded',
+                             'train0_improve2_sol2.py': 'encoded', 'train0_improve3_sol2.py': 'codes',
+                             'train0_improve4_sol2.py': 'encoded_cats'}[name]
+                try:
+                    learner = mod.__dict__[node_name].skb.make_learner(fitted=True)
+                except Exception:
+                    if missing_test and name == 'train0_improve3_sol2.py':
+                        print(name, 'outer missing test column raises as source: PASS')
+                    else:
+                        raise
+                else:
+                    assert not (missing_test and name == 'train0_improve3_sol2.py')
+                    fitted = learner.find_fitted_estimator(
+                        lambda node: hasattr(getattr(node._skrub_impl, 'estimator_', None), 'capture_train_')
+                    )
+                    train_cats = fitted.capture_train_
+                    vocabulary = fitted.capture_test_
+                    codes = fitted.capture_codes_
+                    pd.testing.assert_frame_equal(codes, expected_transform(source_fit(name, train_cats, vocabulary), train_cats))
+                    assert ('plain' in vocabulary) == (not missing_test)
+                if 'inner_features' not in mod.__dict__:
+                    continue
+                parts = {'X': skrub.as_data_op(X.iloc[:18]), 'X_val': skrub.as_data_op(X.iloc[18:]),
+                         'y': skrub.as_data_op(y.iloc[:18]), 'y_val': skrub.as_data_op(y.iloc[18:])}
+                with patch.object(mod, '_decomposition_makers', lambda: (lambda: NoFitComponents(),), create=True):
+                    with skrub.config_context(eager_data_ops=False):
+                        result = mod.inner_features(parts, skrub.as_data_op(ref))
+                        pair = result if name == 'train0_improve3_sol2.py' else result[1]
+                    try:
+                        learner = pair['X'].skb.make_learner(fitted=True)
+                    except Exception:
+                        if missing_test and name == 'train0_improve3_sol2.py':
+                            print(name, 'inner missing test column raises as source: PASS')
+                        else:
+                            raise
+                    else:
+                        assert not (missing_test and name == 'train0_improve3_sol2.py')
+                        fitted = learner.find_fitted_estimator(
+                            lambda node: hasattr(
+                                getattr(getattr(node._skrub_impl, 'estimator_', None), 'transformer_', None),
+                                'capture_train_',
+                            )
+                        ).transformer_
+                        inner_cats = fitted.capture_train_
+                        vocabulary = fitted.capture_test_
+                        codes = fitted.capture_codes_
+                        assert ('plain' in vocabulary) == (not missing_test)
+                        pd.testing.assert_frame_equal(codes, expected_transform(source_fit(name, inner_cats, vocabulary), inner_cats))
+    print(name, 'actual outer/inner vocabulary branch parity: PASS')
+
+
+def probe_dmatrix(name, mod):
+    cls_name = {'train0_2_sol2.py':'NativePredictionXGBRegressor', 'train0_3_sol2.py':'NativeMatrixXGBRegressor'}.get(name, 'AllTreesXGB')
+    model = getattr(mod, cls_name)(n_jobs=1, tree_method='hist')
+    calls = []
+    marker = object()
+    def dmatrix(*args, **kwargs):
+        calls.append((args, kwargs))
+        return marker
+    class Booster:
+        def predict(self, matrix, **kwargs):
+            assert matrix is marker
+            assert not kwargs, kwargs
+            return np.array([3.0])
+    with patch.object(mod.xgb, 'DMatrix', dmatrix):
+        assert model._create_dmatrix(ref=object(), data=np.ones((2, 1)), label=np.ones(2)) is marker
+        assert 'ref' not in calls[-1][1]
+        with patch.object(model, 'get_booster', return_value=Booster()):
+            assert model.predict(np.ones((1, 1))).tolist() == [3.0]
+    print(name, 'ordinary DMatrix and untruncated Booster.predict: PASS')
+
+
+if __name__ == '__main__':
+    for name in NAMES:
+        module = load(name)
+        probe_encoders(name, module)
+        if name == 'train0_improve3_sol2.py':
+            probe_predicate(module)
+        probe_graph_vocabulary(name, module)
+        probe_dmatrix(name, module)
+    print('train0 probes: ALL PASS')

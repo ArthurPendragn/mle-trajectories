@@ -7,47 +7,42 @@ from catboost import CatBoostRegressor
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.decomposition import FastICA, PCA, TruncatedSVD
 from sklearn.model_selection import ShuffleSplit, train_test_split
-from sklearn.preprocessing import OrdinalEncoder
+from sklearn.preprocessing import LabelEncoder
 
 
 class FoldLabelEncoder(TransformerMixin, BaseEstimator):
-    """Learn sorted string-label codes from the fold and the test vocabulary."""
+    """Keep the source LabelEncoder branches; learn from fold plus test only."""
 
     def fit(self, X, y=None, *, test_values):
-        self.encoder_ = None
-        if X.shape[1] == 0:
-            return self
-
-        combined = pd.concat(
-            [X, test_values.reindex(columns=X.columns)], ignore_index=True
-        )
-        self.encoder_ = OrdinalEncoder(
-            handle_unknown="use_encoded_value",
-            unknown_value=-1,
-            dtype=np.int64,
-        ).fit(combined.to_numpy(dtype=object, na_value=np.nan))
-
-        # A genuine missing value sorts last, as in LabelEncoder. NaNs added
-        # only to align absent test columns must not become learned labels.
-        seen_missing = X.isna().any() | test_values.isna().any().reindex(
-            X.columns, fill_value=False
-        )
-        last_codes = pd.Series(self.encoder_.categories_, index=X.columns).str.len() - 1
-        self.missing_codes_ = last_codes.where(seen_missing, -1)
+        self.encoders_ = {}
+        for col in X.columns:
+            encoder = LabelEncoder()
+            if col in test_values.columns:
+                # A Python list makes sklearn coerce missing values to the
+                # string "nan". The source's test-present branch does this too.
+                encoder.fit(list(set(X[col]).union(set(test_values[col]))))
+            else:
+                # Fitting the Series keeps genuine missing values distinct
+                # from a literal "nan", with the missing label sorted last.
+                encoder.fit(X[col])
+            self.encoders_[col] = encoder
         return self
 
     def fit_transform(self, X, y=None, *, test_values):
         return self.fit(X, y, test_values=test_values).transform(X)
 
     def transform(self, X):
-        if self.encoder_ is None:
-            return X
-        codes = self.encoder_.transform(X.to_numpy(dtype=object, na_value=np.nan))
-        return (
-            pd.DataFrame(codes, index=X.index, columns=X.columns)
-            .fillna(self.missing_codes_)
-            .astype(np.int64)
-        )
+        encoded = pd.DataFrame(index=X.index, columns=X.columns)
+        for col, encoder in self.encoders_.items():
+            # Preserve the source Unicode coercion without truncating unseen
+            # fold-only strings to the fitted vocabulary's fixed character width.
+            dtype = str if encoder.classes_.dtype.kind == "U" else encoder.classes_.dtype
+            values = np.asarray(X[col], dtype=dtype)
+            ranks = pd.Series(np.arange(len(encoder.classes_)), index=encoder.classes_)
+            encoded[col] = (
+                pd.Series(values, index=X.index).map(ranks).fillna(-1).astype(np.int64)
+            )
+        return encoded
 
 
 class GetXY(TransformerMixin, BaseEstimator):
@@ -110,14 +105,14 @@ with skrub.config_context(eager_data_ops=False):
     concat = skrub.deferred(pd.concat)
     numeric = X.select_dtypes(include=["number", "bool"], exclude=["timedelta"])
     categorical = X.drop(columns=numeric.columns)
-    strings = categorical.astype(str).fillna("nan")
+    strings = categorical.astype(str)
     X_cb = concat([numeric, strings], axis=1)[X.columns]
 
     # Fit the original sorted category codes on the outer training rows plus
     # the test categories. The scored holdout stays out of that vocabulary;
     # a string found only there gets -1.
     shared_columns = test_data.columns.intersection(strings.columns, sort=False)
-    test_values = test_data[shared_columns].astype(str).fillna("nan")
+    test_values = test_data[shared_columns].astype(str)
     codes = strings.skb.apply(
         FoldLabelEncoder(),
         no_wrap=True,

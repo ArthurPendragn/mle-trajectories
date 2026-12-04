@@ -1,0 +1,45 @@
+{
+  "pandas_version": "3.0.2",
+  "train_rows": 3367,
+  "test_rows": 842,
+  "outer_train_rows": 2693,
+  "outer_scored_rows": 674,
+  "categorical_nulls": 0,
+  "external_reference_ordinal_effect": {
+    "X0": {
+      "external_levels": [
+        "ac"
+      ],
+      "training_code_changes": 2682,
+      "scored_code_changes": 668
+    },
+    "X2": {
+      "external_levels": [
+        "j"
+      ],
+      "training_code_changes": 518,
+      "scored_code_changes": 146
+    }
+  },
+  "null_probe": {
+    "source_isna": [
+      false,
+      true,
+      false
+    ],
+    "rewrite_isna": [
+      false,
+      false,
+      false
+    ],
+    "source_frequencies": {
+      "a": 0.5,
+      "z": 0.5
+    },
+    "rewrite_frequencies": {
+      "a": 0.3333333333333333,
+      "nan": 0.3333333333333333,
+      "z": 0.3333333333333333
+    }
+  }
+}

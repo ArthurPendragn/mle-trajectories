@@ -1,14 +1,21 @@
+> **Historical source review:** the findings below have now been repaired. See [the approved repairs and current validation](APPROVED_REPAIRS.md). Code line references and verdicts here apply to the pre-repair hashes in results.json.
+
 > Semantic sub-review. Final runtime results and verdicts are in [the combined review](README.md). References below are relative to the run root.
 
 # Source review: train3 and ensembles
 
 Run root: `mercedes-benz-greener-manufacturing/mle_star_flash_run_1` (all references below are relative to this root). Read all six exact source/plan pairs in full, the full DataOps guide, verify-skrubify skill, and converter SYSTEM. No pipeline, source, or skill was edited. No predictor, projection, or other learned model was fitted by this reviewer. Parent owns serial plain-skrub runtime checks. Stratum was not run and is not an acceptance requirement, per task override.
 
-Static verdicts: **REJECT** `2/train3_sol2.py` and `2/train3_improve2_sol2.py`; **NEEDS RUNTIME** the four ensembles, whose scored computation passes the source review below. Runtime success cannot reverse either static rejection.
+Final verdicts: **REJECT** the two train3 plans; **ACCEPT** all four ensembles. Every plan and original ran successfully. Runtime success does not clear either source rejection.
 
 Data inspected without fitting: current dataset `input/train.csv` has 3367 rows, test has 842, and features have zero missing values. The test file has an `X0='ac'` and an `X2='j'` level absent from the entire labeled training table. These legitimate external reference levels affect sorted integer codes; they are not merely submission-only data.
 
+<a id="file-2-train3_sol2-py"></a>
+
 ## 2/train3_sol2.py — REJECT
+
+**Verified runtime:** plain skrub `0.6560924967523893`, original `0.6602550432398859`, delta `-0.0041625464874965878`; both exit 0. [Plan log](logs/2__train3_sol2.py.skrub.txt), [original log](logs/2__train3_sol2.py.original.txt).
+
 
 Original: `pipelines/2/train3_sol2.py`. Plan: `skrubify_improve/2/train3_sol2.py`.
 
@@ -34,9 +41,14 @@ Raw y; ID/y removal; original row order and 80/20 seed-42 holdout via ShuffleSpl
 
 Capped clusters are handled: source `99:112` dictionary overwrite retains one column per repeated actual_k name; plan `189:191` drops duplicate names keeping last. Capped repeated blocks are adjacent, have identical k/seed/input, and therefore retain the same names/order/values. No capped-k issue found.
 
-No outer-scored-row leak remains in the plan as read. The rejection is for independent feature-source, null, and native-training changes. Runtime is pending parent results; do not explain its entire delta as a leak fix.
+No outer-scored-row leak remains in the plan as read. The rejection is for independent feature-source, null, and native-training changes. Runtime succeeds as recorded above; do not explain its entire delta as a leak fix.
+
+<a id="file-2-train3_improve2_sol2-py"></a>
 
 ## 2/train3_improve2_sol2.py — REJECT
+
+**Verified runtime:** plain skrub `0.6564341198197354`, original `0.6606732205306493`, delta `-0.0042391007109138235`; both exit 0. [Plan log](logs/2__train3_improve2_sol2.py.skrub.txt), [original log](logs/2__train3_improve2_sol2.py.original.txt).
+
 
 Original: `pipelines/2/train3_improve2_sol2.py`. Plan: `skrubify_improve/2/train3_improve2_sol2.py`.
 
@@ -62,13 +74,18 @@ Unlike train3_sol2, **native XGBoost semantics are preserved**: source `278:300`
 
 Capped-cluster names coalesce at plan `352:355`. Source dictionary keeps the first insertion position and last identical seeded values; plan keeps the first of adjacent identical capped blocks. No capped-k/order problem found.
 
-No outer-scored-row leak remains as read. Runtime pending parent; score cannot excuse the defects above.
+No outer-scored-row leak remains as read. Runtime succeeds as recorded above; score cannot excuse the defects above.
 
-## ensemble/ensemble1.py — NEEDS RUNTIME
+<a id="file-ensemble-ensemble1-py"></a>
+
+## ensemble/ensemble1.py — ACCEPT
+
+**Verified runtime:** plain skrub `0.6617014753878707`, original `0.6619799266508448`, delta `-0.00027845126297409983`; both exit 0. [Plan log](logs/ensemble__ensemble1.py.skrub.txt), [original log](logs/ensemble__ensemble1.py.original.txt).
+
 
 Original: `pipelines/ensemble/ensemble1.py`. Plan: `skrubify_improve/ensemble/ensemble1.py`.
 
-Source review passes: one-to-one scored computation apart from the label-vocabulary leak fix. A final ACCEPT requires successful parent plain-skrub runtime evidence.
+Source review and plain-skrub execution pass: one-to-one scored computation apart from the label-vocabulary leak fix.
 
 **Leak fix, side by side:** source `201:213:pipelines/ensemble/ensemble1.py` adds `df_val[col].astype(str).unique()` to labeled training and test levels before LabelEncoder.fit. Plan `102:136` and `322:331:skrubify_improve/ensemble/ensemble1.py` learns sorted codes from outer training plus test and assigns -1 to levels absent from both. The external test reference is preserved. Scored validation levels are excluded. This is the only intentional scored-computation deviation found.
 
@@ -78,13 +95,18 @@ Source `75:164` and `166:178` versus plan `286:320` preserve numeric fillna(0); 
 
 All six learners and arguments in source `280:358` match plan `157:201`. Source five inner KFold members (`260:278`) and per-fold seeds 42+fold match plan `220:235`. OOF matrix is float64 as source. Source `365:384` versus plan `238:261` preserves SLSQP mean-squared loss, initialization, bounds, sum-to-one constraint, use of result.x without a success fallback, and final `0.75*meta + 0.25*(0.5*xgb+0.5*cb)`. There is no clipping in either file. R² and raw target domain match. Source submission prediction/writing is omitted.
 
-The internal ensemble node is legitimate under the task override. Preprocessing remains fitted once on outer training rows, as source; changing it to per-inner-member fitting would redesign the source. No outer holdout leakage remains. No prediction-only wrapper rewrite is needed. Runtime pending.
+The internal ensemble node is legitimate under the task override. Preprocessing remains fitted once on outer training rows, as source; changing it to per-inner-member fitting would redesign the source. No outer holdout leakage remains. No prediction-only wrapper rewrite is needed. Runtime succeeds as recorded above.
 
-## ensemble/ensemble2.py — NEEDS RUNTIME
+<a id="file-ensemble-ensemble2-py"></a>
+
+## ensemble/ensemble2.py — ACCEPT
+
+**Verified runtime:** plain skrub `0.6655904935181813`, original `0.6623189688142032`, delta `+0.0032715247039781792`; both exit 0. [Plan log](logs/ensemble__ensemble2.py.skrub.txt), [original log](logs/ensemble__ensemble2.py.original.txt).
+
 
 Original: `pipelines/ensemble/ensemble2.py`. Plan: `skrubify_improve/ensemble/ensemble2.py`.
 
-Source review passes, with genuine full-table preprocessing leaks moved to the outer training rows. A final ACCEPT requires parent runtime evidence.
+Source review passes, with genuine full-table preprocessing leaks moved to the outer training rows. Plain-skrub execution also passes, as recorded above.
 
 **Leak fixes, side by side:**
 
@@ -96,13 +118,18 @@ Source review passes, with genuine full-table preprocessing leaks moved to the o
 
 **Same:** raw target, ID/y removal, exact seed-42 80/20 row membership/order; original feature order in tree; OHE + unfilled retained numeric + engineered order in linear representation; float32 tree/linear before scaling; `pca_0,pca_1,pca_2,row_active_sum` latent selection order. Plan prefix/unpack does not reorder the numeric blocks. Six learners and all arguments match (`224:295` source versus `161:206` plan); inner five folds and seeds 42+fold match (`208:239` source versus `229:248` plan). Float32 OOF and validation accumulation are preserved (`211:212` source versus `231`, `272:277` plan). Source `302:331` versus plan `251:285` preserves RidgeCV logspace(-1,4,30), cv=5; latent scaler; SLSQP squared loss and success fallback; 70/30 meta/convex blend; clipping to outer-training target min/max. Metric is R² and there are no added variants. Test scoring/prediction and submission writes are omitted.
 
-Internal ensemble node is permitted and source-faithful; no outer scored-row leak remains. Runtime pending.
+Internal ensemble node is permitted and source-faithful; no outer scored-row leak remains. Runtime succeeds as recorded above.
 
-## ensemble/ensemble3.py — NEEDS RUNTIME
+<a id="file-ensemble-ensemble3-py"></a>
+
+## ensemble/ensemble3.py — ACCEPT
+
+**Verified runtime:** plain skrub `0.6638641291421219`, original `0.6638641291324167`, delta `+9.7052366143657309e-12`; both exit 0. [Plan log](logs/ensemble__ensemble3.py.skrub.txt), [original log](logs/ensemble__ensemble3.py.original.txt).
+
 
 Original: `pipelines/ensemble/ensemble3.py`. Plan: `skrubify_improve/ensemble/ensemble3.py`.
 
-Source review passes with **no intentional scored-computation change**. Runtime should reproduce the source apart from estimator numerical variability; no leak fix should be invoked to explain a substantial delta.
+Source review passes with **no intentional scored-computation change**. The source score is reproduced to about `1e-11`; no leak fix should be invoked to explain a substantial delta.
 
 Source `39:42:pipelines/ensemble/ensemble3.py` splits before every learned operation. Plan `229:245:skrubify_improve/ensemble/ensemble3.py` uses the exact equivalent ShuffleSplit and places numeric pruning and categorical encoders after marked X. Test data affects only test prediction in this source, so plan `225:227` correctly removes its read.
 
@@ -110,13 +137,18 @@ Source `49:67` versus plan `19:30`, `239:244` preserves nonconstant numeric test
 
 Seven learners and all arguments match source `180:234` to plan `93:143`. The inner five KFold folds and fixed seed 42 for every member match (`169:170`, `236:259` source versus `170:188` plan), retaining float64 OOF and prediction accumulation. Source `264:320` versus plan `146:219` preserves SLSQP success fallback, intra-tree/intra-linear convex fits, family convex fit, RidgeCV logspace(-2,4,30)/cv=5 over all seven streams, `0.60*hierarchical+0.40*ridge` and clipping to outer-training target bounds. R², raw y, and row order match; there are no new variants or dropped scored features.
 
-No outer-scored-row leak found. Internal ensemble and fitted outer-training representations preserve the original internal design. Runtime pending.
+No outer-scored-row leak found. Internal ensemble and fitted outer-training representations preserve the original internal design. Runtime succeeds as recorded above.
 
-## ensemble/ensemble4.py — NEEDS RUNTIME
+<a id="file-ensemble-ensemble4-py"></a>
+
+## ensemble/ensemble4.py — ACCEPT
+
+**Verified runtime:** plain skrub `0.6638912393457248`, original `0.6638928093964731`, delta `-1.5700507483007442e-06`; both exit 0. [Plan log](logs/ensemble__ensemble4.py.skrub.txt), [original log](logs/ensemble__ensemble4.py.original.txt).
+
 
 Original: `pipelines/ensemble/ensemble4.py`. Plan: `skrubify_improve/ensemble/ensemble4.py`.
 
-Source review passes except for the accepted label-vocabulary leak fix. Runtime pending parent.
+Source review passes except for the accepted label-vocabulary leak fix. Runtime succeeds as recorded above.
 
 **Leak fix, side by side:** source `192:203:pipelines/ensemble/ensemble4.py` fits LabelEncoder on train+scored-validation+external-test categories. Plan `162:189` and `383:389:skrubify_improve/ensemble/ensemble4.py` fits sorted ordinal codes from outer training+test, and assigns -1 to genuinely unknown values. `missing_codes_` converts OrdinalEncoder's known-missing NaN output to the source LabelEncoder's terminal code, preserving pandas-3 missing handling for known levels. Scored validation vocabulary is excluded while external test reference remains.
 
@@ -128,8 +160,8 @@ Source `186:222` versus plan `390:407` preserves original base-column order, ins
 
 Eight learners and every argument match source `225:312` to plan `192:259`. Source model-major then fold-major loop (`324:344`) matches plan `281:289`; five inner KFold members, seed42, float64 OOF/averaging remain. Source `348:399` versus plan `262:322` preserves Huber delta1.5 SLSQP initialization/bounds/constraint/options maxiter1000/ftol1e-9 and unconditional result.x; Bayesian meta priors1e-4; 65/35 convex/Bayes blend; LinearRegression calibration of blended OOF; clipping to outer-training target bounds. Outer metric is R², raw y, and there are no added variants. Optional test fallback remains in plan `22:28`, `329`, unlike plans that unconditionally read the documented file. Test predictions/submission are omitted.
 
-No outer holdout leak remains as read. No prediction-only library wrapper rewrite is required. Runtime pending.
+No outer holdout leak remains as read. No prediction-only library wrapper rewrite is required. Runtime succeeds as recorded above.
 
 ## Proposed edits (report only)
 
-For both train3 files, preserve external test vocabulary with the fold-local labeled vocabulary and preserve plain source astype(str) missingness. For train3_sol2 additionally preserve native DMatrix training. No ensemble edits proposed from source inspection. Do not edit the existing files without the requested approval step; merge parent runtime evidence into the four NEEDS RUNTIME verdicts.
+For both train3 files, preserve external test vocabulary with the fold-local labeled vocabulary and preserve plain source astype(str) missingness. For train3_sol2 additionally preserve native DMatrix training. No ensemble edits proposed from source inspection. Do not edit the existing files without the requested approval step; the completed native runs confirm the four ensemble ACCEPT verdicts.

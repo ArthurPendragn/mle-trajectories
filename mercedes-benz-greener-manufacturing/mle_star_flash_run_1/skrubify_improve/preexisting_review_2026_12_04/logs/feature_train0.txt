@@ -1,0 +1,19 @@
+train0_2_sol2.py source LabelEncoder parity: PASS (true/literal nan, known/unseen missing, missing test columns)
+train0_2_sol2.py actual outer/inner vocabulary branch parity: PASS
+train0_2_sol2.py ordinary DMatrix and untruncated Booster.predict: PASS
+train0_3_sol2.py source LabelEncoder parity: PASS (true/literal nan, known/unseen missing, missing test columns)
+train0_3_sol2.py actual outer/inner vocabulary branch parity: PASS
+train0_3_sol2.py ordinary DMatrix and untruncated Booster.predict: PASS
+train0_improve2_sol2.py source LabelEncoder parity: PASS (true/literal nan, known/unseen missing, missing test columns)
+train0_improve2_sol2.py actual outer/inner vocabulary branch parity: PASS
+train0_improve2_sol2.py ordinary DMatrix and untruncated Booster.predict: PASS
+train0_improve3_sol2.py source LabelEncoder parity: PASS (true/literal nan, known/unseen missing, missing test columns)
+improve3 source predicate union and appended categorical order: PASS ['Xcat', 'X0', 'plain']
+train0_improve3_sol2.py outer missing test column raises as source: PASS
+train0_improve3_sol2.py inner missing test column raises as source: PASS
+train0_improve3_sol2.py actual outer/inner vocabulary branch parity: PASS
+train0_improve3_sol2.py ordinary DMatrix and untruncated Booster.predict: PASS
+train0_improve4_sol2.py source LabelEncoder parity: PASS (true/literal nan, known/unseen missing, missing test columns)
+train0_improve4_sol2.py actual outer/inner vocabulary branch parity: PASS
+train0_improve4_sol2.py ordinary DMatrix and untruncated Booster.predict: PASS
+train0 probes: ALL PASS

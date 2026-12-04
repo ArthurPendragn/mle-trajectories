@@ -1,0 +1,289 @@
+"""Run from repo root with .venv/bin/python; only feature fits, no model fits.
+
+The parent owns serialized execution. Compare source LabelEncoder branches and
+small edge feature blocks, then source/plan full-data train2 preprocessing.
+"""
+import ast
+import importlib.util
+import os
+from pathlib import Path
+import warnings
+
+import numpy as np
+import pandas as pd
+import skrub
+from pandas.testing import assert_frame_equal, assert_series_equal
+from sklearn.preprocessing import LabelEncoder
+from sklearn.model_selection import train_test_split
+
+REPO = Path('/home/tim/mle-trajectories')
+RUN = REPO / 'mercedes-benz-greener-manufacturing/mle_star_flash_run_1'
+NAMES = ['train1_sol2.py', *[f'train1_improve{i}_sol2.py' for i in range(5)], 'train2_improve1_sol2.py']
+
+
+def load(name):
+    path = RUN / 'skrubify_improve/2' / name
+    spec = importlib.util.spec_from_file_location('probe_' + path.stem, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+MODULES = {name: load(name) for name in NAMES}
+
+
+def source_codes(frame, extra):
+    output = pd.DataFrame(index=frame.index)
+    for col in frame:
+        le = LabelEncoder()
+        if col in extra:
+            le.fit(list(set(frame[col]).union(set(extra[col]))))
+            output[col] = le.transform(frame[col])
+        else:
+            output[col] = le.fit_transform(frame[col])
+    return output
+
+
+def check_labels():
+    # True NA and literal 'nan' must survive the native string branch separately.
+    raw = pd.DataFrame({'cat': ['a', np.nan, 'nan', 'z', 'a']})
+    strings = raw.astype(str)
+    assert strings['cat'].isna().iloc[1]
+    assert strings['cat'].iloc[2] == 'nan'
+    for name, module in MODULES.items():
+        for extra in [pd.DataFrame({'cat': ['test-only', np.nan]}).astype(str),
+                      pd.DataFrame(index=range(2))]:
+            encoder = module.FoldLabelEncoder()
+            actual = encoder.fit_transform(strings, test_values=extra)
+            expected = source_codes(strings, extra)
+            assert_frame_equal(actual, expected)
+            unknown = encoder.transform(pd.DataFrame({'cat': ['holdout-only']}).astype(str))
+            assert unknown.iloc[0, 0] == -1
+            # A null seen only in validation cannot be promoted to a new label.
+            clean = strings.drop(index=1)
+            clean_extra = extra.dropna() if 'cat' in extra else extra
+            clean_encoder = module.FoldLabelEncoder().fit(clean, test_values=clean_extra)
+            null_code = clean_encoder.transform(pd.DataFrame({'cat': [np.nan]}).astype(str))
+            # Union-list cast coalesces missing into literal 'nan'; Series branch
+            # does not (its missing label is unseen in this clean fit).
+            assert null_code.iloc[0, 0] == (source_codes(clean, clean_extra).loc[2, 'cat']
+                                           if 'cat' in clean_extra else -1)
+        short = pd.DataFrame({'cat': ['a', 'b']}).astype(str)
+        short_extra = pd.DataFrame({'cat': ['a']}).astype(str)
+        encoder = module.FoldLabelEncoder().fit(short, test_values=short_extra)
+        long_labels = pd.DataFrame({'cat': ['ax', 'bx']}).astype(str)
+        assert encoder.transform(long_labels)['cat'].tolist() == [-1, -1]
+        print(name, 'exact LabelEncoder branches and unknown prefix collisions: PASS')
+
+
+def edge_blocks():
+    m = MODULES['train2_improve1_sol2.py']
+    train = pd.DataFrame({
+        'constant': ['a'] * 6,
+        'null_or_a': [np.nan, 'a', 'a', 'a', 'a', 'a'],
+        'test_changes': ['k'] * 6,
+        'c1': ['a', 'b', np.nan, 'nan', 'a', 'b'],
+        'c2': ['u', 'u', 'v', 'v', np.nan, 'nan'],
+        'c3': ['r', 's', 'r', 's', 'r', 's'],
+        'c4': ['x', 'y', 'x', 'y', 'x', 'y'],
+    })
+    test = pd.DataFrame({
+        'constant': ['a', 'a'], 'null_or_a': ['a', np.nan],
+        'test_changes': ['other', 'k'], 'c1': ['test-only', np.nan],
+        'c2': ['test-only', 'u'], 'c3': ['s', 'r'], 'c4': ['y', 'x'],
+    })
+    numbers = pd.DataFrame({'n': [1., 3., 7., 9., 10., 11.], 'n2': [2., 4., 8., 10., 20., 22.]})
+    holdout = pd.DataFrame({col: [train[col].dropna().iloc[0], np.nan, 'nan', 'holdout-only'] for col in train})
+    for extra_raw in [test, test.drop(columns=['c1'])]:
+        # Source concatenates raw frames before astype(str): missing test columns
+        # acquire true nulls, which counts/pairs exclude and raw selection ignores.
+        union = pd.concat([train, extra_raw], ignore_index=True)
+        strings, extra = train.astype(str), extra_raw.reindex(columns=train.columns).astype(str)
+        holdout_strings = holdout.astype(str)
+        for normalize in [False, True]:
+            statistic = m.CategoryStatistic(normalize=normalize).fit(strings, test_values=extra)
+            for frame in [strings, holdout_strings]:
+                expected = pd.DataFrame({
+                    col: frame[col].map(union[col].astype(str).value_counts(normalize=normalize)).astype(np.float32)
+                    for col in train
+                }, index=frame.index)
+                assert_frame_equal(statistic.transform(frame), expected)
+        pairs = m.PairKeys().transform(strings)
+        extra_pairs = m.PairKeys().transform(extra)
+        union_pairs = m.PairKeys().transform(union.astype(str))
+        pair_encoder = m.CategoryStatistic(normalize=True).fit(pairs, test_values=extra_pairs)
+        for frame in [strings, holdout_strings]:
+            keys = m.PairKeys().transform(frame)
+            expected = pd.DataFrame({
+                col: keys[col].map(union_pairs[col].value_counts(normalize=True)).astype(np.float32)
+                for col in keys
+            }, index=frame.index)
+            assert_frame_equal(pair_encoder.transform(keys), expected)
+        selector = m.GroupCategorySelector().fit(train, test_values=extra_raw)
+        expected_keys = [col for col in train if union[col].nunique() > 1][:4]
+        assert selector.columns_ == expected_keys
+        assert 'test_changes' in selector.columns_
+        assert 'null_or_a' not in selector.columns_
+        selected = selector.transform(train)
+        for statistic in ['mean', 'std']:
+            groups = m.GroupStatistic(statistic).fit(selected, numbers=numbers)
+            values = groups.transform(holdout)
+            expected = pd.DataFrame({
+                (cat, num): holdout[cat].astype(str).map(
+                    numbers[num].groupby(train[cat].astype(str)).agg(statistic)
+                ) for cat in expected_keys for num in numbers
+            }, index=holdout.index)
+            expected.columns = pd.MultiIndex.from_tuples(expected.columns, names=['cat', 'num'])
+            assert_frame_equal(values, expected)
+            test_values = groups.transform(test)
+            # A test-only level affects selection but has no training group value.
+            assert np.isnan(test_values.loc[0, ('test_changes', 'n')])
+        print('train2 null/count/pair/raw-selector/train-only groups',
+              'missing-test-col' if 'c1' not in extra_raw else 'full-test', 'PASS')
+
+    # train1_improve1 learns group values on fold union test; nulls are excluded.
+    a = MODULES['train1_improve1_sol2.py']
+    strings, extra = train[['c1', 'c2']].astype(str), test[['c1', 'c2']].astype(str)
+    union = pd.concat([strings, extra], ignore_index=True)
+    values_extra = pd.DataFrame({'n': [1000., 2000.], 'n2': [3000., 4000.]})
+    values_union = pd.concat([numbers, values_extra], ignore_index=True)
+    freq = a.FrequencyEncoder().fit(strings, test_values=extra)
+    expected_freq = pd.DataFrame({
+        f'{c}_freq': strings[c].map(union[c].value_counts(normalize=True)).fillna(0).astype(np.float32)
+        for c in strings
+    })
+    assert_frame_equal(freq.transform(strings), expected_freq)
+    for statistic, cls in [('mean', a.GroupMean), ('std', a.GroupStd)]:
+        group = cls().fit(strings, numbers=numbers, test_categories=extra, test_numbers=values_extra)
+        expected = {}
+        for cat in strings:
+            table = values_union.groupby(union[cat]).agg(statistic)
+            if statistic == 'std':
+                table = table.fillna(0)
+            for num in numbers:
+                expected[f'grp_{cat}_{num}_{statistic}'] = strings[cat].map(table[num]).fillna(0).astype(np.float32)
+        assert_frame_equal(group.transform(strings), pd.DataFrame(expected))
+    b = MODULES['train1_improve3_sol2.py']
+    keys = b.CategoricalInteractions().transform(strings)
+    assert keys.iloc[2].isna().all()
+    expected_frequency = pd.DataFrame({
+        f'{c}_freq': strings[c].map(strings[c].value_counts(normalize=True)).fillna(0)
+        for c in strings
+    })
+    assert_frame_equal(b.FrequencyEncoder().fit_transform(strings), expected_frequency)
+    # Width one must keep source failure rather than emitting passthrough values.
+    for fit in [lambda: m.LatentSVD().fit_transform(pd.DataFrame({'n': [1., 2., 3.]})),
+                lambda: m.TruncatedSVD(n_components=1, random_state=42).fit_transform([[1.], [2.], [3.]])]:
+        try:
+            fit()
+        except ValueError as exc:
+            assert '2' in str(exc) and 'feature' in str(exc)
+        else:
+            raise AssertionError('width-one SVD incorrectly succeeded')
+    print('train1 group/frequency/pair null semantics and width-one SVD failure: PASS')
+
+
+def eager_source_prefix(name, train_df, test_df):
+    # Execute exact source statements until its outer split, replacing only I/O.
+    source = ast.parse((RUN / 'pipelines/2' / name).read_text())
+    kept = []
+    for node in source.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, (ast.Tuple, ast.List)) and
+                any(isinstance(x, ast.Name) and x.id == 'X_train_cb' for x in t.elts)
+                for t in node.targets):
+            break
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            target = node.targets[0].id
+            if target == 'train_df':
+                node.value = ast.Name(id='probe_train_df', ctx=ast.Load())
+            elif target == 'test_df':
+                node.value = ast.Name(id='probe_test_df', ctx=ast.Load())
+        kept.append(node)
+    scope = {'probe_train_df': train_df.copy(), 'probe_test_df': test_df.copy()}
+    exec(compile(ast.fix_missing_locations(ast.Module(body=kept, type_ignores=[])), name, 'exec'), scope)
+    return scope
+
+
+def variable_plan(name, train_df, test_df):
+    tree = ast.parse((RUN / 'skrubify_improve/2' / name).read_text())
+    # The plan is imported lazily; replacing reads with variables lets one fitted
+    # preprocessing graph transform heldout data without fitting it again.
+    for block in tree.body:
+        if not isinstance(block, ast.With):
+            continue
+        for node in block.body:
+            if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+                target = node.targets[0].id
+                if target in ('data', 'test_data'):
+                    variable = 'probe_train' if target == 'data' else 'probe_test'
+                    node.value = ast.parse(f'skrub.var({variable!r}, {variable}_df)', mode='eval').body
+    scope = {'probe_train_df': train_df, 'probe_test_df': test_df, '__name__': 'feature_probe'}
+    exec(compile(ast.fix_missing_locations(tree), name, 'exec'), scope)
+    return scope
+
+
+def full_train2_prefix():
+    name = 'train2_improve1_sol2.py'
+    data = pd.read_csv(REPO / 'mercedes-benz-greener-manufacturing/input/train.csv')
+    test = pd.read_csv(REPO / 'mercedes-benz-greener-manufacturing/input/test.csv')
+    fit_df, heldout = train_test_split(data, test_size=0.2, random_state=42)
+    source = eager_source_prefix(name, fit_df.reset_index(drop=True), test)
+    plan = variable_plan(name, fit_df, test)
+    with skrub.config_context(eager_data_ops=False):
+        output = skrub.deferred(dict)(cb=plan['X_cb'], xgb=plan['X_xgb'])
+    learner = output.skb.make_learner()
+    actual = learner.fit_transform({'probe_train': fit_df, 'probe_test': test})
+    for key, source_name in [('cb', 'X_cb'), ('xgb', 'X_xgb')]:
+        assert_frame_equal(actual[key].reset_index(drop=True), source[source_name].reset_index(drop=True),
+                           check_exact=False, rtol=1e-10, atol=1e-10)
+    transformed = learner.transform({'probe_train': heldout, 'probe_test': test})
+    # Check every engineered heldout feature against the exact fitted source
+    # reference, preserving source column order and float32 rounding.
+    X = heldout.drop(columns=['ID', 'y'])
+    expected = pd.DataFrame(index=X.index)
+    union = source['df_all']
+    for cat in source['cat_features']:
+        series = X[cat].astype(str)
+        ref = union[cat].astype(str)
+        expected[f'{cat}_freq'] = series.map(ref.value_counts(normalize=True)).astype(np.float32)
+        expected[f'{cat}_count'] = series.map(ref.value_counts()).astype(np.float32)
+    from itertools import combinations
+    for a, b in combinations(source['cat_features'][:6], 2):
+        ref = union[a].astype(str) + '___' + union[b].astype(str)
+        keys = X[a].astype(str) + '___' + X[b].astype(str)
+        expected[f'inter_{a}_{b}_freq'] = keys.map(ref.value_counts(normalize=True)).astype(np.float32)
+    for cat in source['top_cats']:
+        for num in source['top_nums']:
+            table = source['X'][num].groupby(source['X'][cat].astype(str)).agg(['mean', 'std'])
+            mean = X[cat].astype(str).map(table['mean']).astype(np.float32)
+            std = X[cat].astype(str).map(table['std']).fillna(0).astype(np.float32)
+            original = X[num].astype(np.float32)
+            prefix = f'grp_{cat}_{num}'
+            expected[prefix + '_mean'] = mean
+            expected[prefix + '_std'] = std
+            expected[prefix + '_diff'] = original - mean
+            expected[prefix + '_ratio'] = original / (mean.abs() + 1e-5)
+    cleaned = X[source['num_cols']].fillna(source['X'][source['num_cols']].median(numeric_only=True)).fillna(0)
+    scaled = source['scaler'].transform(cleaned)
+    encoded = source['ohe'].transform(X[source['cat_features']].astype(str))
+    latent = source['svd'].transform(np.hstack([scaled, encoded]))
+    for i in range(latent.shape[1]):
+        expected[f'latent_svd_{i}'] = latent[:, i]
+    assert_frame_equal(transformed['cb'][expected.columns], expected, check_exact=False, rtol=1e-10, atol=1e-10)
+    raw_codes = pd.DataFrame(index=X.index)
+    for cat in source['cat_features']:
+        le = LabelEncoder().fit(list(set(source['X'][cat].astype(str)).union(set(source['X_test'][cat].astype(str)))))
+        dtype = str if le.classes_.dtype.kind == 'U' else le.classes_.dtype
+        cast = pd.Series(np.asarray(X[cat].astype(str), dtype=dtype), index=X.index)
+        ranks = pd.Series(np.arange(len(le.classes_)), index=le.classes_)
+        raw_codes[cat] = cast.map(ranks).fillna(-1).astype(np.int64)
+    assert_frame_equal(transformed['xgb'][source['cat_features']], raw_codes)
+    print('full-data train2 source/plan fit prefix and heldout engineered prefix: PASS',
+          {'fit_rows': len(fit_df), 'heldout_rows': len(heldout), 'test_rows': len(test), 'features': actual['cb'].shape[1]})
+
+
+if __name__ == '__main__':
+    check_labels()
+    edge_blocks()
+    full_train2_prefix()
+    print('ALL TRAIN1/TRAIN2 REPAIR PROBES PASSED')

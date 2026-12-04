@@ -9,7 +9,39 @@ from sklearn.compose import ColumnTransformer
 from sklearn.decomposition import NMF, TruncatedSVD
 from sklearn.impute import SimpleImputer
 from sklearn.model_selection import ShuffleSplit, train_test_split
-from sklearn.preprocessing import MinMaxScaler, OneHotEncoder, OrdinalEncoder
+from sklearn.preprocessing import LabelEncoder, MinMaxScaler, OneHotEncoder
+from sklearn.utils.validation import column_or_1d
+
+
+class FoldLabelEncoder(TransformerMixin, BaseEstimator):
+    """Keep the source's two label-fitting branches, excluding scored rows."""
+
+    def fit(self, X, y=None, *, test_values):
+        self.encoders_ = {}
+        for col in X.columns:
+            encoder = LabelEncoder()
+            if col in test_values.columns:
+                # Preserve the source's Python-list coercion of the union,
+                # including its missing-label behavior, in this branch only.
+                values = list(set(X[col]).union(set(test_values[col])))
+                encoder.fit(values)
+            else:
+                encoder.fit(X[col])
+            self.encoders_[col] = encoder
+        return self
+
+    def fit_transform(self, X, y=None, *, test_values):
+        return self.fit(X, y, test_values=test_values).transform(X)
+
+    def transform(self, X):
+        result = {}
+        for col, encoder in self.encoders_.items():
+            # Keep source missing-label coercion, using unbounded strings so
+            # an unknown long label cannot truncate to a known class prefix.
+            dtype = str if encoder.classes_.dtype.kind in "US" else object
+            values = column_or_1d(X[col], dtype=dtype)
+            result[col] = pd.Index(encoder.classes_).get_indexer(values)
+        return pd.DataFrame(result, index=X.index, columns=X.columns, dtype=np.int64)
 
 
 class AdaptiveSVD(TransformerMixin, BaseEstimator):
@@ -101,7 +133,12 @@ class CloneableCatBoostRegressor(CatBoostRegressor):
         return type(self)(**self.get_params(deep=False))
 
 
-class AllRoundsXGBRegressor(xgb.XGBRegressor):
+class DMatrixXGBRegressor(xgb.XGBRegressor):
+    """Keep ordinary DMatrix training and all retained booster rounds."""
+
+    def _create_dmatrix(self, ref, **kwargs):
+        return xgb.DMatrix(**kwargs, nthread=self.n_jobs)
+
     def predict(self, X, **kwargs):
         # Booster.predict used all retained trees, not just the best iteration.
         kwargs["iteration_range"] = (0, self.get_booster().num_boosted_rounds())
@@ -138,8 +175,10 @@ def blend_predictions(catboost_prediction, xgboost_prediction, mode):
 
 
 with skrub.config_context(eager_data_ops=False):
-    # 1. Load data. Drop the optional test-file read and submission workflow.
+    # 1. Load data. Retain the test vocabulary used by the scored encoder;
+    #    omit test predictions and the submission workflow.
     data = skrub.as_data_op("./input/train.csv").skb.apply_func(pd.read_csv)
+    test_data = skrub.as_data_op("./input/test.csv").skb.apply_func(pd.read_csv)
 
     # 2. Mark the raw target and reproduce the original 80/20 scored hold-out.
     y = data["y"].skb.mark_as_y()
@@ -160,8 +199,8 @@ with skrub.config_context(eager_data_ops=False):
         numeric, "median", SimpleImputer(strategy="median", keep_empty_features=True)
     )
     scaled = transform_block(imputed, "scale", MinMaxScaler(feature_range=(0, 1)))
-    # Preserve the original CSV NaN-to-"nan" string conversion on pandas 3 too.
-    categorical = X[categorical_names].astype(str).fillna("nan")
+    # Plain astype(str) preserves missing values under source pandas 3 semantics.
+    categorical = X[categorical_names].astype(str)
     one_hot = transform_block(
         categorical,
         "one_hot",
@@ -193,15 +232,14 @@ with skrub.config_context(eager_data_ops=False):
     cb_raw = skrub.deferred(pd.concat)([numeric, categorical], axis=1)
     X_cb = skrub.deferred(pd.concat)([cb_raw[X.columns], geom], axis=1)
 
-    # OrdinalEncoder reproduces LabelEncoder's sorted codes for known strings.
-    # Do not learn codes from the test file or the scored rows; use -1 for
-    # categories absent from the outer training rows.
-    ordinal = transform_block(
-        categorical,
-        "ordinal",
-        OrdinalEncoder(
-            handle_unknown="use_encoded_value", unknown_value=-1, dtype=np.int64
-        ),
+    # Preserve the source's external test vocabulary, while excluding the
+    # outer scored rows. Keep both source missing-label branches; unknowns get -1.
+    shared_columns = test_data.columns.intersection(categorical.columns, sort=False)
+    test_values = test_data[shared_columns].astype(str)
+    ordinal = categorical.skb.apply(
+        FoldLabelEncoder(),
+        no_wrap=True,
+        fit_transform_kwargs={"test_values": test_values},
     )
     xgb_raw = skrub.deferred(pd.concat)([numeric, ordinal], axis=1)
     X_xgb = skrub.deferred(pd.concat)([xgb_raw[X.columns], geom], axis=1)
@@ -235,7 +273,7 @@ with skrub.config_context(eager_data_ops=False):
 
     xgb_y_fit = xgb_parts.get("y", y)
     xgb_prediction = xgb_parts["X"].skb.apply(
-        AllRoundsXGBRegressor(
+        DMatrixXGBRegressor(
             n_estimators=1500,
             objective="reg:squarederror",
             eval_metric="rmse",

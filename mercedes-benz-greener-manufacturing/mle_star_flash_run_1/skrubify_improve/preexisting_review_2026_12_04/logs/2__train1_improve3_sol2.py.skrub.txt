@@ -1,0 +1,4 @@
+   mean_test_score
+0         0.654583
+Variant score: 0.6545825214343949
+Final Validation Performance: 0.6545825214343949

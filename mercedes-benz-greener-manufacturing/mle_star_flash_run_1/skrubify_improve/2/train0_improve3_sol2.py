@@ -10,7 +10,7 @@ from sklearn.decomposition import PCA, FastICA, TruncatedSVD
 from sklearn.ensemble import ExtraTreesRegressor
 from sklearn.metrics import r2_score
 from sklearn.model_selection import KFold, train_test_split
-from sklearn.preprocessing import OrdinalEncoder
+from sklearn.preprocessing import LabelEncoder
 from skrub import selectors as s
 
 
@@ -34,39 +34,52 @@ def is_improve3_categorical(col):
     )
 
 
+def improve3_cat_columns(X):
+    """Keep the source predicate order, then append its initial nonnumeric set."""
+    nonnumeric = X.skb.select(
+        s.filter(lambda col: not pd.api.types.is_numeric_dtype(col.dtype))
+    ).columns
+    # The source evaluates its second predicate on X_cb, after this cast.
+    string_dtypes = X.dtypes.where(~X.columns.isin(nonnumeric), "str").to_dict()
+    initial = (
+        X.astype(string_dtypes).skb.select(s.filter(is_improve3_categorical)).columns
+    )
+    return initial.append(nonnumeric.difference(initial, sort=False))
+
+
 class FoldLabelEncoder(TransformerMixin, BaseEstimator):
-    """Learn sorted string-label codes from the fold and the test vocabulary."""
+    """Keep the source LabelEncoder branches; learn from fold plus test only."""
 
     def fit(self, X, y=None, *, test_values):
-        self.encoder_ = None
-        if X.shape[1] == 0:
-            return self
-        extra = test_values.reindex(columns=X.columns)
-        combined = pd.concat([X, extra], ignore_index=True)
-        self.encoder_ = OrdinalEncoder(
-            handle_unknown="use_encoded_value",
-            unknown_value=-1,
-            dtype=np.int64,
-        ).fit(combined.to_numpy(dtype=object, na_value=np.nan))
-        seen_missing = X.isna().any() | test_values.isna().any().reindex(
-            X.columns, fill_value=False
-        )
-        last_codes = pd.Series(self.encoder_.categories_, index=X.columns).str.len() - 1
-        self.missing_codes_ = last_codes.where(seen_missing, -1)
+        self.encoders_ = {}
+        for col in X.columns:
+            encoder = LabelEncoder()
+            if col in test_values.columns:
+                # A Python list makes sklearn coerce missing values to the
+                # string "nan". The source's test-present branch does this too.
+                encoder.fit(list(X[col]) + list(test_values[col]))
+            else:
+                # Fitting the Series keeps genuine missing values distinct
+                # from a literal "nan", with the missing label sorted last.
+                encoder.fit(X[col])
+            self.encoders_[col] = encoder
         return self
 
     def fit_transform(self, X, y=None, *, test_values):
         return self.fit(X, y, test_values=test_values).transform(X)
 
     def transform(self, X):
-        if self.encoder_ is None:
-            return X
-        codes = self.encoder_.transform(X.to_numpy(dtype=object, na_value=np.nan))
-        return (
-            pd.DataFrame(codes, index=X.index, columns=X.columns)
-            .fillna(self.missing_codes_)
-            .astype(np.int64)
-        )
+        encoded = pd.DataFrame(index=X.index, columns=X.columns)
+        for col, encoder in self.encoders_.items():
+            # Preserve the source Unicode coercion without truncating unseen
+            # fold-only strings to the fitted vocabulary's fixed character width.
+            dtype = str if encoder.classes_.dtype.kind == "U" else encoder.classes_.dtype
+            values = np.asarray(X[col], dtype=dtype)
+            ranks = pd.Series(np.arange(len(encoder.classes_)), index=encoder.classes_)
+            encoded[col] = (
+                pd.Series(values, index=X.index).map(ranks).fillna(-1).astype(np.int64)
+            )
+        return encoded
 
 
 class FrequencyEncoder(TransformerMixin, BaseEstimator):
@@ -177,6 +190,10 @@ class CloneableCatBoost(CatBoostRegressor):
 
 class AllTreesXGB(xgb.XGBRegressor):
     """Booster.predict keeps every fitted round, not only best_iteration."""
+
+    def _create_dmatrix(self, ref=None, **kwargs):
+        # The source trained and evaluated with ordinary native DMatrix objects.
+        return xgb.DMatrix(**kwargs, nthread=self.n_jobs)
 
     def fit(self, X, y, *, fold_seed=42, **kwargs):
         self.set_params(random_state=int(fold_seed))
@@ -318,8 +335,8 @@ def assemble_oof(frames, X):
 
 def inner_features(parts, test_X):
     train, val = parts["X"], parts["X_val"]
-    categorical = s.filter(is_improve3_categorical)
-    cats_tr = train.skb.select(categorical).astype(str)
+    cat_columns = improve3_cat_columns(train)
+    cats_tr = train[cat_columns].astype(str)
     cats_va = val[cats_tr.columns].astype(str)
     numeric_tr = (
         train.drop(columns=cats_tr.columns)
@@ -332,7 +349,8 @@ def inner_features(parts, test_X):
         .fillna(0)
     )
     cats = split_pair(cats_tr, cats_va, parts)
-    test_values = test_X.reindex(columns=cats_tr.columns).astype(str)
+    # The second source encoding indexes every selected test column directly.
+    test_values = test_X[cats_tr.columns].astype(str)
     codes = cats.skb.apply(
         SplitTransformer(FoldLabelEncoder()), no_wrap=True,
         fit_transform_kwargs={"test_values": test_values},
@@ -525,13 +543,13 @@ with skrub.config_context(eager_data_ops=False):
     )
     test_X = test_data.drop(columns=["ID"])
 
-    # The original's precedence bug, evaluated as written. Integer X columns
-    # remain numeric; each selected column contributes code then frequency.
-    cat_sel = s.filter(is_improve3_categorical)
-    cats = X.skb.select(cat_sel).astype(str)
-    numeric = X.skb.drop(cat_sel).apply(pd.to_numeric, errors="coerce").fillna(0)
-    shared_columns = test_X.columns.intersection(cats.columns, sort=False)
-    test_values = test_X[shared_columns].astype(str)
+    # Keep the precedence-sensitive predicate and its appended initial
+    # nonnumeric categories, in the exact source order.
+    cat_columns = improve3_cat_columns(X)
+    cats = X[cat_columns].astype(str)
+    numeric = X.drop(columns=cat_columns).apply(pd.to_numeric, errors="coerce").fillna(0)
+    # The second source encoding requires these test columns to exist.
+    test_values = test_X[cat_columns].astype(str)
     codes = cats.skb.apply(
         FoldLabelEncoder(),
         no_wrap=True,

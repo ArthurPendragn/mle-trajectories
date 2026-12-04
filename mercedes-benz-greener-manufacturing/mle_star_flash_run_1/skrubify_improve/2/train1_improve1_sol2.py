@@ -5,7 +5,7 @@ import xgboost as xgb
 from catboost import CatBoostRegressor
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.model_selection import ShuffleSplit, train_test_split
-from sklearn.preprocessing import OrdinalEncoder
+from sklearn.preprocessing import LabelEncoder
 from skrub import selectors as s
 
 
@@ -104,42 +104,40 @@ class GroupStd(_GroupStatistic):
 
 
 class FoldLabelEncoder(TransformerMixin, BaseEstimator):
-    """Learn sorted string-label codes from the fold and the test vocabulary."""
+    """Keep the source LabelEncoder casts, learning only fold-plus-test labels."""
 
     def fit(self, X, y=None, *, test_values):
-        self.encoder_ = None
-        if X.shape[1] == 0:
-            return self
-
-        extra = test_values.reindex(columns=X.columns)
-        combined = pd.concat([X, extra], ignore_index=True)
-        self.encoder_ = OrdinalEncoder(
-            handle_unknown="use_encoded_value",
-            unknown_value=-1,
-            dtype=np.int64,
-        ).fit(combined.to_numpy(dtype=object, na_value=np.nan))
-
-        # A genuine missing value sorts last, as in LabelEncoder. NaNs added
-        # only to align absent test columns must not become learned labels.
-        seen_missing = X.isna().any() | test_values.isna().any().reindex(
-            X.columns, fill_value=False
-        )
-        last_codes = pd.Series(self.encoder_.categories_, index=X.columns).str.len() - 1
-        self.missing_codes_ = last_codes.where(seen_missing, -1)
+        self.encoders_ = {}
+        for col in X.columns:
+            encoder = LabelEncoder()
+            if col in test_values.columns:
+                # The source fits a Python union list when test has this column.
+                # LabelEncoder then casts that list (including NA) to its inferred
+                # dtype; a no-test column instead keeps the pandas Series dtype.
+                values = list(set(X[col]).union(set(test_values[col])))
+            else:
+                values = X[col]
+            self.encoders_[col] = encoder.fit(values)
         return self
 
     def fit_transform(self, X, y=None, *, test_values):
         return self.fit(X, y, test_values=test_values).transform(X)
 
     def transform(self, X):
-        if self.encoder_ is None:
-            return X
-        codes = self.encoder_.transform(X.to_numpy(dtype=object, na_value=np.nan))
-        return (
-            pd.DataFrame(codes, index=X.index, columns=X.columns)
-            .fillna(self.missing_codes_)
-            .astype(np.int64)
-        )
+        columns = {}
+        for col, encoder in self.encoders_.items():
+            # Match the source missing-value cast without truncating unseen
+            # holdout strings to the fitted Unicode width (e.g. "ax" to "a").
+            dtype = (
+                str if encoder.classes_.dtype.kind == "U" else encoder.classes_.dtype
+            )
+            values = pd.Series(np.asarray(X[col], dtype=dtype), index=X.index)
+            ranks = pd.Series(
+                np.arange(len(encoder.classes_)), index=encoder.classes_
+            )
+            # Excluding the scored fold can leave previously unseen labels.
+            columns[col] = values.map(ranks).fillna(-1).astype(np.int64)
+        return pd.DataFrame(columns, index=X.index, columns=X.columns)
 
 
 class GetXY(TransformerMixin, BaseEstimator):
@@ -201,9 +199,9 @@ with skrub.config_context(eager_data_ops=False):
     numeric = s.filter(lambda col: pd.api.types.is_numeric_dtype(col.dtype))
     raw_cats = X.skb.select(~numeric)
     numbers = X.skb.select(numeric).apply(pd.to_numeric, errors="coerce")
-    # Preserve the literal "nan" category when pandas' string dtype retains NA.
-    cats = raw_cats.astype(str).fillna("nan")
-    test_cats = test_data[cats.columns].astype(str).fillna("nan")
+    # Preserve the source pandas string cast and its missing-value behavior.
+    cats = raw_cats.astype(str)
+    test_cats = test_data[cats.columns].astype(str)
     test_numbers = test_data[numbers.columns].apply(pd.to_numeric, errors="coerce")
 
     frequency = cats.skb.apply(
@@ -229,7 +227,7 @@ with skrub.config_context(eager_data_ops=False):
         GroupCategorySelector(),
         no_wrap=True,
         fit_transform_kwargs={"test_values": test_data[raw_cats.columns]},
-    ).astype(str).fillna("nan")
+    ).astype(str)
     key_numbers = numbers.iloc[:, :4]
     group_means = key_cats.skb.apply(
         GroupMean(),
@@ -264,9 +262,8 @@ with skrub.config_context(eager_data_ops=False):
     cb_base = raw_numeric.skb.concat([cats], axis=1).reindex(columns=X.columns)
     X_cb = cb_base.skb.concat([engineered], axis=1)
 
-    # OrdinalEncoder assigns the same sorted string codes as per-column
-    # LabelEncoder. A hold-out-only string, absent from the fold and from
-    # test.csv, gets -1.
+    # Preserve per-column LabelEncoder ranks and casts. A hold-out-only string,
+    # absent from the fold and test.csv, gets -1.
     encoded = cats.skb.apply(
         FoldLabelEncoder(),
         no_wrap=True,

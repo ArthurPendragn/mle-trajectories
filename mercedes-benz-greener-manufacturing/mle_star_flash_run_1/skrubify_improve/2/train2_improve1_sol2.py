@@ -10,7 +10,7 @@ from sklearn.compose import ColumnTransformer
 from sklearn.decomposition import TruncatedSVD
 from sklearn.impute import SimpleImputer
 from sklearn.model_selection import ShuffleSplit, train_test_split
-from sklearn.preprocessing import MinMaxScaler, OneHotEncoder, OrdinalEncoder
+from sklearn.preprocessing import LabelEncoder, MinMaxScaler, OneHotEncoder
 from skrub import selectors as s
 
 
@@ -18,11 +18,18 @@ class CategoryStatistic(TransformerMixin, BaseEstimator):
     def __init__(self, normalize=False):
         self.normalize = normalize
 
-    def fit(self, X, y=None):
+    def fit(self, X, y=None, *, test_values):
+        combined = pd.concat(
+            [X, test_values.reindex(columns=X.columns)], ignore_index=True
+        )
         self.lookups_ = {
-            col: X[col].value_counts(normalize=self.normalize) for col in X.columns
+            col: combined[col].value_counts(normalize=self.normalize)
+            for col in X.columns
         }
         return self
+
+    def fit_transform(self, X, y=None, *, test_values):
+        return self.fit(X, y, test_values=test_values).transform(X)
 
     def transform(self, X):
         return pd.DataFrame(
@@ -51,30 +58,48 @@ class PairKeys(TransformerMixin, BaseEstimator):
         )
 
 
+class GroupCategorySelector(TransformerMixin, BaseEstimator):
+    """Freeze first-four nonconstant RAW categories on fold union test.csv."""
+
+    def fit(self, X, y=None, *, test_values):
+        combined = pd.concat(
+            [X, test_values.reindex(columns=X.columns)], ignore_index=True
+        )
+        cardinalities = combined.nunique()
+        self.columns_ = cardinalities[cardinalities > 1].index[:4].tolist()
+        return self
+
+    def fit_transform(self, X, y=None, *, test_values):
+        return self.fit(X, y, test_values=test_values).transform(X)
+
+    def transform(self, X):
+        return X[self.columns_]
+
+
 class GroupStatistic(TransformerMixin, BaseEstimator):
+    """Estimate one group statistic from the fold's training rows only."""
+
     def __init__(self, statistic):
         self.statistic = statistic
 
-    def fit(self, X, y=None):
-        is_numeric = X.dtypes.map(pd.api.types.is_numeric_dtype)
-        numeric = X.columns[is_numeric][:8]
-        categorical = X.columns[~is_numeric]
-        categorical = categorical[X[categorical].nunique() > 1][:4]
-
+    def fit(self, X, y=None, *, numbers):
         self.lookups_ = {}
-        for cat in categorical:
-            keys = X[cat].astype(str).fillna("nan")
-            stats = X[numeric].groupby(keys).agg(self.statistic)
-            for num in numeric:
+        numbers = numbers.reindex(index=X.index)
+        for cat in X.columns:
+            stats = numbers.groupby(X[cat].astype(str)).agg(self.statistic)
+            for num in numbers.columns:
                 self.lookups_[cat, num] = stats[num]
         self.columns_ = pd.MultiIndex.from_tuples(
             list(self.lookups_), names=["cat", "num"]
         )
         return self
 
+    def fit_transform(self, X, y=None, *, numbers):
+        return self.fit(X, y, numbers=numbers).transform(X)
+
     def transform(self, X):
         values = {
-            (cat, num): X[cat].astype(str).fillna("nan").map(lookup)
+            (cat, num): X[cat].astype(str).map(lookup)
             for (cat, num), lookup in self.lookups_.items()
         }
         return pd.DataFrame(values, index=X.index, columns=self.columns_)
@@ -87,26 +112,58 @@ class LatentSVD(TransformerMixin, BaseEstimator):
 
     def fit_transform(self, X, y=None):
         width = X.shape[1]
-        self.n_components_ = min(5, max(2, width - 1)) if width > 1 else width
+        self.n_components_ = min(5, max(2, width - 1)) if width > 1 else 1
         self.columns_ = [f"latent_svd_{i}" for i in range(self.n_components_)]
-        self.svd_ = None
-        if width > 1:
-            self.svd_ = TruncatedSVD(
-                n_components=self.n_components_, random_state=42
-            )
-            return pd.DataFrame(
-                self.svd_.fit_transform(X.to_numpy()),
-                index=X.index,
-                columns=self.columns_,
-            )
-        return self.transform(X)
+        # The source always fits SVD, including width one (which sklearn rejects).
+        self.svd_ = TruncatedSVD(
+            n_components=self.n_components_, random_state=42
+        )
+        return pd.DataFrame(
+            self.svd_.fit_transform(X.to_numpy()),
+            index=X.index,
+            columns=self.columns_,
+        )
 
     def transform(self, X):
-        # A single nonnegative input column is already its rank-one projection.
-        values = X.to_numpy()
-        if self.svd_ is not None:
-            values = self.svd_.transform(values)
+        values = self.svd_.transform(X.to_numpy())
         return pd.DataFrame(values, index=X.index, columns=self.columns_)
+
+
+class FoldLabelEncoder(TransformerMixin, BaseEstimator):
+    """Keep the source LabelEncoder casts, learning only fold-plus-test labels."""
+
+    def fit(self, X, y=None, *, test_values):
+        self.encoders_ = {}
+        for col in X.columns:
+            encoder = LabelEncoder()
+            if col in test_values.columns:
+                # The source fits a Python union list when test has this column.
+                # LabelEncoder then casts that list (including NA) to its inferred
+                # dtype; a no-test column instead keeps the pandas Series dtype.
+                values = list(set(X[col]).union(set(test_values[col])))
+            else:
+                values = X[col]
+            self.encoders_[col] = encoder.fit(values)
+        return self
+
+    def fit_transform(self, X, y=None, *, test_values):
+        return self.fit(X, y, test_values=test_values).transform(X)
+
+    def transform(self, X):
+        columns = {}
+        for col, encoder in self.encoders_.items():
+            # Match the source missing-value cast without truncating unseen
+            # holdout strings to the fitted Unicode width (e.g. "ax" to "a").
+            dtype = (
+                str if encoder.classes_.dtype.kind == "U" else encoder.classes_.dtype
+            )
+            values = pd.Series(np.asarray(X[col], dtype=dtype), index=X.index)
+            ranks = pd.Series(
+                np.arange(len(encoder.classes_)), index=encoder.classes_
+            )
+            # Excluding the scored fold can leave previously unseen labels.
+            columns[col] = values.map(ranks).fillna(-1).astype(np.int64)
+        return pd.DataFrame(columns, index=X.index, columns=X.columns)
 
 
 class GetXY(TransformerMixin, BaseEstimator):
@@ -166,9 +223,10 @@ concat = skrub.deferred(pd.concat)
 multi_index_from_product = skrub.deferred(pd.MultiIndex.from_product)
 
 with skrub.config_context(eager_data_ops=False):
-    # 1. Load Data — record the training read. The optional test-file read,
-    #    test predictions, and submission are not part of validation.
+    # 1. Load Data. Test rows supply the source category reference, while test
+    #    predictions and submission writing are omitted.
     data = skrub.as_data_op("./input/train.csv").skb.apply_func(pd.read_csv)
+    test_data = skrub.as_data_op("./input/test.csv").skb.apply_func(pd.read_csv)
 
     # 2. Prepare Data — mark the raw target and reproduce the exact outer holdout.
     y = data["y"].skb.mark_as_y()
@@ -178,14 +236,24 @@ with skrub.config_context(eager_data_ops=False):
     )
 
     # 3. Record preprocessing and fit the two original ensemble members.
-    #    Learn all lookup tables, vocabularies, scaling, and SVD from the outer
-    #    training rows only, not from the scored rows or the optional test file.
+    #    Keep test contributions to categorical references and group selection.
+    #    Group values, imputation, scaling, OHE and SVD use outer training only;
+    #    the scored rows are excluded from every learned reference.
     numeric_selector = s.filter(lambda col: pd.api.types.is_numeric_dtype(col.dtype))
     numeric = X.skb.select(numeric_selector)
-    categorical = X.skb.select(~numeric_selector).astype(str).fillna("nan")
+    raw_categorical = X.skb.select(~numeric_selector)
+    categorical = raw_categorical.astype(str)
+    test_raw_categories = test_data.reindex(columns=raw_categorical.columns)
+    test_categories = test_raw_categories.astype(str)
 
-    freq = categorical.skb.apply(CategoryStatistic(normalize=True), no_wrap=True)
-    count = categorical.skb.apply(CategoryStatistic(), no_wrap=True)
+    freq = categorical.skb.apply(
+        CategoryStatistic(normalize=True), no_wrap=True,
+        fit_transform_kwargs={"test_values": test_categories},
+    )
+    count = categorical.skb.apply(
+        CategoryStatistic(), no_wrap=True,
+        fit_transform_kwargs={"test_values": test_categories},
+    )
     cat_stat_order = multi_index_from_product([categorical.columns, ["freq", "count"]])
     cat_stats = (
         concat([freq, count], axis=1, keys=["freq", "count"])
@@ -198,13 +266,27 @@ with skrub.config_context(eager_data_ops=False):
     )
 
     pair_keys = categorical.skb.apply(PairKeys(), no_wrap=True)
-    pair_freq = pair_keys.skb.apply(CategoryStatistic(normalize=True), no_wrap=True)
+    test_pair_keys = test_categories.skb.apply(PairKeys(), no_wrap=True)
+    pair_freq = pair_keys.skb.apply(
+        CategoryStatistic(normalize=True), no_wrap=True,
+        fit_transform_kwargs={"test_values": test_pair_keys},
+    )
 
-    group_mean = X.skb.apply(
-        GroupStatistic("mean"), no_wrap=True
+    # Select on raw union cardinality; estimate values from fold training only.
+    group_categories = raw_categorical.skb.apply(
+        GroupCategorySelector(), no_wrap=True,
+        fit_transform_kwargs={"test_values": test_raw_categories},
+    )
+    group_numbers = numeric.iloc[:, :8]
+    group_mean = group_categories.skb.apply(
+        GroupStatistic("mean"), no_wrap=True,
+        fit_transform_kwargs={"numbers": group_numbers},
     ).astype(np.float32)
     group_std = (
-        X.skb.apply(GroupStatistic("std"), no_wrap=True)
+        group_categories.skb.apply(
+            GroupStatistic("std"), no_wrap=True,
+            fit_transform_kwargs={"numbers": group_numbers},
+        )
         .fillna(0.0)
         .astype(np.float32)
     )
@@ -268,15 +350,13 @@ with skrub.config_context(eager_data_ops=False):
     cb_base = concat([numeric, categorical], axis=1).reindex(columns=X.columns)
     X_cb = concat([cb_base, engineered], axis=1)
 
-    # OrdinalEncoder assigns the same sorted string codes as LabelEncoder for
-    # known categories; -1 handles categories unseen in the fold's training data.
+    # Keep the source LabelEncoder casts and test vocabulary, excluding the
+    # scored holdout. Labels absent from both fit references receive -1.
+    shared_columns = test_data.columns.intersection(categorical.columns, sort=False)
+    test_label_values = test_data[shared_columns].astype(str)
     categorical_codes = categorical.skb.apply(
-        on_nonempty_block(
-            OrdinalEncoder(
-                handle_unknown="use_encoded_value", unknown_value=-1, dtype=np.int64
-            )
-        ),
-        no_wrap=True,
+        FoldLabelEncoder(), no_wrap=True,
+        fit_transform_kwargs={"test_values": test_label_values},
     )
     xgb_base = concat([numeric, categorical_codes], axis=1).reindex(columns=X.columns)
     X_xgb = (

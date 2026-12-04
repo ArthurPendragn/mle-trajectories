@@ -1,8 +1,10 @@
+> **Historical source review:** the findings below have now been repaired. See [the approved repairs and current validation](APPROVED_REPAIRS.md). Code line references and verdicts here apply to the pre-repair hashes in results.json.
+
 > Semantic sub-review. Final runtime results and verdicts are in [the combined review](README.md). References below are relative to the run root.
 
 # Read-only semantic review: seven improved Mercedes pipelines
 
-All paths below are relative to `/home/tim/mle-trajectories/mercedes-benz-greener-manufacturing/mle_star_flash_run_1/`. Each original and improved file was read in full. No pipeline, original, or skill was edited. No predictor, encoder, projection, or clustering model was fitted. Plain-skrub scoring is owned by the parent and must be merged into this report; Stratum was neither run nor used as a gate, following the user's override. Existing split/ensemble wrappers and data-discovered feature loops are not rejected for their form.
+All paths below are relative to `/home/tim/mle-trajectories/mercedes-benz-greener-manufacturing/mle_star_flash_run_1/`. Each original and improved file was read in full. No pipeline, original, or skill was edited. No predictor, encoder, projection, or clustering model was fitted. Plain-skrub and original execution results are now recorded per file; Stratum was neither run nor used as a gate, following the user's override. Existing split/ensemble wrappers and data-discovered feature loops are not rejected for their form.
 
 **Semantic verdict: REJECT for all seven.** Six have one shared null-handling mismatch; `train2_improve1_sol2.py` additionally deletes the legitimate test reference from scored feature engineering. The six otherwise appear faithful after accepted leakage fixes. Matching scores on the available null-free inputs cannot excuse the null mismatch.
 
@@ -23,7 +25,12 @@ This changes missing-category treatment, category vocabularies, frequency normal
 
 **Actionable fix, after approval:** reproduce each original's actual `astype(str)` semantics without the added `.fillna('nan')`; make any replacement label encoder preserve the original's treatment of a genuine missing label. Do not remove the required per-fold learning or legitimate test reference while doing so. In particular, simply removing the fill and leaving an integer `OrdinalEncoder` with its default NaN missing code may require an encoder adjustment; preserve the source behavior rather than adding another blanket fill.
 
+<a id="file-2-train1_sol2-py"></a>
+
 ## 2/train1_sol2.py — REJECT
+
+**Verified runtime:** plain skrub `0.6567492885181495`, original `0.6594881306059024`, delta `-0.0027388420877528796`; both exit 0. [Plan log](logs/2__train1_sol2.py.skrub.txt), [original log](logs/2__train1_sol2.py.original.txt).
+
 
 Original: `pipelines/2/train1_sol2.py`; plan: `skrubify_improve/2/train1_sol2.py`.
 
@@ -38,9 +45,14 @@ Original: `pipelines/2/train1_sol2.py`; plan: `skrubify_improve/2/train1_sol2.py
 
 Null-only score effect on current input: none; all categorical columns are null-free. Runtime success does not clear the null edge semantics.
 
-Runtime: parent to merge plain-skrub result; rejection is established without fitting. No new variants, clipping, target transform, or prediction decoding.
+Runtime succeeds as recorded above; the cited source mismatches still block acceptance.
+
+<a id="file-2-train1_improve0_sol2-py"></a>
 
 ## 2/train1_improve0_sol2.py — REJECT
+
+**Verified runtime:** plain skrub `0.6589816051876786`, original `0.6601930166744177`, delta `-0.001211411486739089`; both exit 0. [Plan log](logs/2__train1_improve0_sol2.py.skrub.txt), [original log](logs/2__train1_improve0_sol2.py.original.txt).
+
 
 Original: `pipelines/2/train1_improve0_sol2.py`; plan: `skrubify_improve/2/train1_improve0_sol2.py`.
 
@@ -56,9 +68,14 @@ Original: `pipelines/2/train1_improve0_sol2.py`; plan: `skrubify_improve/2/train
 
 Null-only score effect on current input: none; all categorical columns are null-free. Runtime success does not clear the null edge semantics.
 
-Runtime: parent to merge; the null mismatch blocks acceptance regardless of score.
+Runtime succeeds as recorded above; the cited source mismatches still block acceptance.
+
+<a id="file-2-train1_improve1_sol2-py"></a>
 
 ## 2/train1_improve1_sol2.py — REJECT
+
+**Verified runtime:** plain skrub `0.6574344972442718`, original `0.6587165010137918`, delta `-0.0012820037695199238`; both exit 0. [Plan log](logs/2__train1_improve1_sol2.py.skrub.txt), [original log](logs/2__train1_improve1_sol2.py.original.txt).
+
 
 Original: `pipelines/2/train1_improve1_sol2.py`; plan: `skrubify_improve/2/train1_improve1_sol2.py`.
 
@@ -74,9 +91,14 @@ Original: `pipelines/2/train1_improve1_sol2.py`; plan: `skrubify_improve/2/train
 
 Null-only score effect on current input: none; all categorical columns are null-free. Runtime success does not clear the null edge semantics.
 
-Runtime: parent to merge; a null-free score cannot validate the mismatch.
+Runtime succeeds as recorded above; the cited source mismatches still block acceptance.
+
+<a id="file-2-train1_improve2_sol2-py"></a>
 
 ## 2/train1_improve2_sol2.py — REJECT
+
+**Verified runtime:** plain skrub `0.6560924967523893`, original `0.6602550432398859`, delta `-0.0041625464874965878`; both exit 0. [Plan log](logs/2__train1_improve2_sol2.py.skrub.txt), [original log](logs/2__train1_improve2_sol2.py.original.txt).
+
 
 Original: `pipelines/2/train1_improve2_sol2.py`; plan: `skrubify_improve/2/train1_improve2_sol2.py`.
 
@@ -93,9 +115,14 @@ Original: `pipelines/2/train1_improve2_sol2.py`; plan: `skrubify_improve/2/train
 
 Null-only score effect on current input: none; all categorical columns are null-free. Runtime success does not clear the null edge semantics.
 
-Runtime: parent to merge. No rejection based on the adaptive wrappers or cluster loops.
+Runtime succeeds as recorded above; the cited source mismatches still block acceptance.
+
+<a id="file-2-train1_improve3_sol2-py"></a>
 
 ## 2/train1_improve3_sol2.py — REJECT
+
+**Verified runtime:** plain skrub `0.6545825214343949`, original `0.6564389018107304`, delta `-0.0018563803763355091`; both exit 0. [Plan log](logs/2__train1_improve3_sol2.py.skrub.txt), [original log](logs/2__train1_improve3_sol2.py.original.txt).
+
 
 Original: `pipelines/2/train1_improve3_sol2.py`; plan: `skrubify_improve/2/train1_improve3_sol2.py`.
 
@@ -112,9 +139,14 @@ Original: `pipelines/2/train1_improve3_sol2.py`; plan: `skrubify_improve/2/train
 
 Null-only score effect on current input: none; all categorical columns are null-free. Runtime success does not clear the null edge semantics.
 
-Runtime: parent to merge; actual missing values must propagate as the source specifies.
+Runtime succeeds as recorded above; the cited source mismatches still block acceptance.
+
+<a id="file-2-train1_improve4_sol2-py"></a>
 
 ## 2/train1_improve4_sol2.py — REJECT
+
+**Verified runtime:** plain skrub `0.6533403988291333`, original `0.6559633163838208`, delta `-0.002622917554687465`; both exit 0. [Plan log](logs/2__train1_improve4_sol2.py.skrub.txt), [original log](logs/2__train1_improve4_sol2.py.original.txt).
+
 
 Original: `pipelines/2/train1_improve4_sol2.py`; plan: `skrubify_improve/2/train1_improve4_sol2.py`.
 
@@ -130,9 +162,14 @@ Original: `pipelines/2/train1_improve4_sol2.py`; plan: `skrubify_improve/2/train
 
 Null-only score effect on current input: none; all categorical columns are null-free. Runtime success does not clear the null edge semantics.
 
-Runtime: parent to merge; rejection does not rest on score delta or Stratum behavior.
+Runtime succeeds as recorded above; the cited source mismatches still block acceptance.
+
+<a id="file-2-train2_improve1_sol2-py"></a>
 
 ## 2/train2_improve1_sol2.py — REJECT
+
+**Verified runtime:** plain skrub `0.6581155141969232`, original `0.6602168062099822`, delta `-0.0021012920130590862`; both exit 0. [Plan log](logs/2__train2_improve1_sol2.py.skrub.txt), [original log](logs/2__train2_improve1_sol2.py.original.txt).
+
 
 Original: `pipelines/2/train2_improve1_sol2.py`; plan: `skrubify_improve/2/train2_improve1_sol2.py`.
 
@@ -154,10 +191,10 @@ Original: `pipelines/2/train2_improve1_sol2.py`; plan: `skrubify_improve/2/train
 
 Null-only score effect on current input: none; all categorical columns are null-free. Runtime success does not clear the null edge semantics.
 
-Runtime: parent to merge. This file must remain rejected even if a score happens to agree, because both reference population and null behavior differ.
+Runtime succeeds as recorded above; the cited source mismatches still block acceptance.
 
 ## Proposed edits and score interpretation
 
 After approval: fix the seven categorical null-handling changes, restore train2's required test-reference contributions while preserving the original per-step scopes, and retain the original one-column SVD behavior if that schema branch is being covered. Do not rewrite the existing inner splits or discovered feature loops solely for style.
 
-All seven original scripts early-stop both models on their scored holdout; therefore their original score is optimistic and need not equal a correct leakage-free plan. Several additionally fit unsupervised preprocessing on the full training table. A score delta is permitted for the specific scope fixes documented above, but cannot validate the added imputation or deleted test reference. No scores were generated in this sub-review; parent runtime evidence is required for a complete executable-baseline review.
+All seven original scripts early-stop both models on their scored holdout; therefore their original score is optimistic and need not equal a correct leakage-free plan. Several additionally fit unsupervised preprocessing on the full training table. A score delta is permitted for the specific scope fixes documented above, but cannot validate the added imputation or deleted test reference. The sub-agent performed source inspection without fitting; the completed parent runtime evidence supplies the executable-baseline check.

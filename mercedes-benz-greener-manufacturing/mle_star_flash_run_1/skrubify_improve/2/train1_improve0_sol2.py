@@ -6,7 +6,7 @@ from catboost import CatBoostRegressor
 from sklearn.base import BaseEstimator, TransformerMixin, clone
 from sklearn.decomposition import FastICA, PCA, TruncatedSVD
 from sklearn.model_selection import ShuffleSplit, train_test_split
-from sklearn.preprocessing import OrdinalEncoder
+from sklearn.preprocessing import LabelEncoder
 from sklearn.random_projection import GaussianRandomProjection
 from skrub import selectors as s
 
@@ -46,42 +46,40 @@ class AdaptiveDecomposition(TransformerMixin, BaseEstimator):
 
 
 class FoldLabelEncoder(TransformerMixin, BaseEstimator):
-    """Learn sorted string-label codes from the fold and the test vocabulary."""
+    """Keep the source LabelEncoder casts, learning only fold-plus-test labels."""
 
     def fit(self, X, y=None, *, test_values):
-        self.encoder_ = None
-        if X.shape[1] == 0:
-            return self
-
-        extra = test_values.reindex(columns=X.columns)
-        combined = pd.concat([X, extra], ignore_index=True)
-        self.encoder_ = OrdinalEncoder(
-            handle_unknown="use_encoded_value",
-            unknown_value=-1,
-            dtype=np.int64,
-        ).fit(combined.to_numpy(dtype=object, na_value=np.nan))
-
-        # A genuine missing value sorts last, as in LabelEncoder. NaNs added
-        # only to align absent test columns must not become learned labels.
-        seen_missing = X.isna().any() | test_values.isna().any().reindex(
-            X.columns, fill_value=False
-        )
-        last_codes = pd.Series(self.encoder_.categories_, index=X.columns).str.len() - 1
-        self.missing_codes_ = last_codes.where(seen_missing, -1)
+        self.encoders_ = {}
+        for col in X.columns:
+            encoder = LabelEncoder()
+            if col in test_values.columns:
+                # The source fits a Python union list when test has this column.
+                # LabelEncoder then casts that list (including NA) to its inferred
+                # dtype; a no-test column instead keeps the pandas Series dtype.
+                values = list(set(X[col]).union(set(test_values[col])))
+            else:
+                values = X[col]
+            self.encoders_[col] = encoder.fit(values)
         return self
 
     def fit_transform(self, X, y=None, *, test_values):
         return self.fit(X, y, test_values=test_values).transform(X)
 
     def transform(self, X):
-        if self.encoder_ is None:
-            return X
-        codes = self.encoder_.transform(X.to_numpy(dtype=object, na_value=np.nan))
-        return (
-            pd.DataFrame(codes, index=X.index, columns=X.columns)
-            .fillna(self.missing_codes_)
-            .astype(np.int64)
-        )
+        columns = {}
+        for col, encoder in self.encoders_.items():
+            # Match the source missing-value cast without truncating unseen
+            # holdout strings to the fitted Unicode width (e.g. "ax" to "a").
+            dtype = (
+                str if encoder.classes_.dtype.kind == "U" else encoder.classes_.dtype
+            )
+            values = pd.Series(np.asarray(X[col], dtype=dtype), index=X.index)
+            ranks = pd.Series(
+                np.arange(len(encoder.classes_)), index=encoder.classes_
+            )
+            # Excluding the scored fold can leave previously unseen labels.
+            columns[col] = values.map(ranks).fillna(-1).astype(np.int64)
+        return pd.DataFrame(columns, index=X.index, columns=X.columns)
 
 
 class GetXY(TransformerMixin, BaseEstimator):
@@ -149,9 +147,8 @@ with skrub.config_context(eager_data_ops=False):
     #    transformer still checks the actual numeric width and skips widths < 2.
     numeric = X.skb.select(numeric_selector)
     categoricals = X.skb.select(~numeric_selector)
-    # Keep missing categories as the literal "nan" even on pandas versions
-    # whose string cast preserves missing values.
-    strings = categoricals.astype(str).fillna("nan")
+    # Preserve the source pandas string cast without adding categorical fills.
+    strings = categoricals.astype(str)
     decomp_input = numeric.apply(pd.to_numeric, errors="coerce").fillna(0)
 
     pca = decomp_input.skb.apply(
@@ -185,7 +182,7 @@ with skrub.config_context(eager_data_ops=False):
     # categories. The scored holdout stays out of that vocabulary; a string
     # found only there gets -1.
     shared_columns = test_data.columns.intersection(strings.columns, sort=False)
-    test_values = test_data[shared_columns].astype(str).fillna("nan")
+    test_values = test_data[shared_columns].astype(str)
     encoded = strings.skb.apply(
         FoldLabelEncoder(),
         no_wrap=True,

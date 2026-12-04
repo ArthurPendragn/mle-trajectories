@@ -1,0 +1,20 @@
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_data_ops.py:1823: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
+  return method(*e.args, **e.kwargs)
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_data_ops.py:1823: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
+  return method(*e.args, **e.kwargs)
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_data_ops.py:1823: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
+  return method(*e.args, **e.kwargs)
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/linear_model/_coordinate_descent.py:701: ConvergenceWarning: Objective did not converge. You might want to increase the number of iterations, check the scale of the features or consider increasing regularisation. Duality gap: 8.371e+01, tolerance: 3.028e+01
+  model = cd_fast.enet_coordinate_descent_gram(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/linear_model/_coordinate_descent.py:701: ConvergenceWarning: Objective did not converge. You might want to increase the number of iterations, check the scale of the features or consider increasing regularisation. Duality gap: 6.717e+01, tolerance: 2.981e+01
+  model = cd_fast.enet_coordinate_descent_gram(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_data_ops.py:1823: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
+  return method(*e.args, **e.kwargs)
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_data_ops.py:1823: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
+  return method(*e.args, **e.kwargs)
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/skrub/_data_ops/_data_ops.py:1823: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
+  return method(*e.args, **e.kwargs)
+   mean_test_score
+0         0.663864
+Variant score: 0.6638641291421219
+Final Validation Performance: 0.6638641291421219

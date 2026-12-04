@@ -1,0 +1,137 @@
+"""Run serially with the root's interpreter: fits features/encoders, no predictors."""
+from pathlib import Path
+import os
+import runpy
+from unittest.mock import patch
+import numpy as np
+import pandas as pd
+import skrub
+import xgboost as xgb
+from pandas.testing import assert_frame_equal
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelEncoder, OneHotEncoder
+
+ROOT = Path('/home/tim/mle-trajectories')
+DATASET = ROOT / 'mercedes-benz-greener-manufacturing'
+RUN = DATASET / 'mle_star_flash_run_1'
+NAMES = ['train3_sol2.py', 'train3_improve2_sol2.py']
+real_read_csv = pd.read_csv
+train = real_read_csv(DATASET / 'input/train.csv')
+test = real_read_csv(DATASET / 'input/test.csv')
+fold, heldout = train_test_split(train, test_size=0.2, random_state=42)
+
+
+def run_encoder_probes(ns, name):
+    fit = pd.DataFrame({
+        'with_test': ['a', 'z', np.nan, 'nan'],
+        'no_test': ['a', 'z', np.nan, 'nan'],
+        'no_missing': ['a', 'z', 'a', 'z'],
+        'aligned_only': ['a', 'z', 'a', 'z'],
+    }).astype(str)
+    reference = pd.DataFrame({'with_test': ['b', np.nan], 'no_missing': ['b', 'z']}).astype(str)
+    query = pd.DataFrame({
+        'with_test': ['a', 'b', np.nan, 'nan', 'heldout'],
+        'no_test': ['a', 'z', np.nan, 'nan', 'heldout'],
+        'no_missing': ['a', 'b', np.nan, 'nan', 'heldout'],
+        'aligned_only': ['a', 'z', np.nan, 'nan', 'heldout'],
+    }).astype(str)
+    encoder = ns['FoldLabelEncoder']().fit(fit, test_values=reference)
+    got = encoder.transform(query)
+    for col in fit:
+        le = LabelEncoder()
+        if col in reference:
+            le.fit(list(set(fit[col]).union(set(reference[col]))))
+        else:
+            le.fit(fit[col])
+        # Original known-label paths must match exactly, with source dtype casts.
+        known = query[col].isin(fit[col])
+        if col in reference:
+            known |= query[col].isin(reference[col])
+        np.testing.assert_array_equal(got.loc[known, col], le.transform(query.loc[known, col]))
+        assert got.loc[4, col] == -1, (col, got)
+    assert got.loc[2, 'no_test'] == 3  # genuine missing sorts after z
+    assert got.loc[3, 'no_test'] == 1  # distinct literal nan label
+    assert got.loc[2, 'no_missing'] == -1
+    assert got.loc[2, 'aligned_only'] == -1
+    assert got.loc[2, 'with_test'] == got.loc[3, 'with_test'] == 2  # union list coercion
+    assert all(dtype == np.dtype('int64') for dtype in got.dtypes)
+    # Unknown strings remain unknown even if they extend a learned short label.
+    short = pd.DataFrame({'a': ['a', 'b']}).astype(str)
+    short_reference = pd.DataFrame({'a': ['a']}).astype(str)
+    short_encoder = ns['FoldLabelEncoder']().fit(short, test_values=short_reference)
+    assert short_encoder.transform(pd.DataFrame({'a': ['ax']}).astype(str)).iloc[0, 0] == -1
+    # An empty block must retain its exact column schema, including index dtype.
+    empty = short.iloc[:, :0]
+    empty_encoder = ns['FoldLabelEncoder']().fit(empty, test_values=short_reference.iloc[:, :0])
+    assert_frame_equal(empty_encoder.transform(empty), empty)
+
+    # Source stringification and one-hot missing-category identity/order.
+    raw = pd.DataFrame({'a': ['a', np.nan, 'nan', 'z'], 'b': ['p', 'p', np.nan, 'q']})
+    strings = raw.astype(str)
+    assert pd.isna(strings.loc[1, 'a']) and strings.loc[2, 'a'] == 'nan'
+    expected_ohe = OneHotEncoder(handle_unknown='ignore', sparse_output=False).fit_transform(strings)
+    fake_data = raw.assign(ID=np.arange(len(raw)), y=np.arange(len(raw)))
+    with patch.object(pd, 'read_csv', lambda *args, **kwargs: fake_data.copy()):
+        fixture_ns = runpy.run_path(str(RUN / 'skrubify_improve/2' / name))
+        node = fixture_ns.get('cat_strings', fixture_ns.get('categorical'))
+        plan_strings = node.skb.eval()
+    assert_frame_equal(plan_strings, strings)
+    actual_ohe = OneHotEncoder(handle_unknown='ignore', sparse_output=False).fit_transform(plan_strings)
+    np.testing.assert_array_equal(actual_ohe, expected_ohe)
+    if 'GroupRowSum' in ns:
+        row_sum = pd.Series([1., 3., 9., 7.])
+        for stat in ['mean', 'std']:
+            got_group = ns['GroupRowSum'](stat).fit_transform(strings, row_sum=row_sum)
+            expected_group = {}
+            for col in strings:
+                group = row_sum.groupby(strings[col])
+                values = group.mean() if stat == 'mean' else group.std().fillna(0)
+                default = values.mean() if stat == 'mean' else 0
+                expected_group[f'grp_{col}_rowsum_{stat}'] = strings[col].map(values).fillna(default)
+            assert_frame_equal(got_group, pd.DataFrame(expected_group))
+        keys = ns['CategoricalPairKeys']().fit_transform(strings)
+        expected_keys = pd.DataFrame({'freq_inter_a_b': strings.a + '_' + strings.b})
+        assert_frame_equal(keys, expected_keys)
+        assert keys.iloc[:, 0].isna().sum() == 2
+        frequencies = ns['PairFrequency']().fit_transform(keys)
+        expected = keys.iloc[:, 0].map(keys.iloc[:, 0].value_counts(normalize=True)).fillna(0)
+        np.testing.assert_array_equal(frequencies.iloc[:, 0], expected)
+        np.testing.assert_array_equal(frequencies.iloc[:, 0], [0.5, 0, 0, 0.5])
+
+    # Capture ordinary DMatrix training dispatch, without any model fit.
+    captured = {}
+    def capture_dmatrix(**kwargs):
+        captured.update(kwargs)
+        return 'ordinary_dmatrix'
+    model = ns['DMatrixXGBRegressor'](tree_method='hist', n_jobs=3)
+    with patch.object(xgb, 'DMatrix', side_effect=capture_dmatrix):
+        result = model._create_dmatrix(ref='unused', data='features', label='target')
+    assert result == 'ordinary_dmatrix'
+    assert captured == {'data': 'features', 'label': 'target', 'nthread': 3}
+
+
+def run_actual_prefix(ns, name):
+    # Execute exact source feature prefix on the same outer training rows as
+    # the plan: this isolates repairs from approved full-table fitting fixes.
+    original = (RUN / 'pipelines/2' / name).read_text()
+    prefix = original.split('# Train/Validation Split')[0]
+    source_ns = {'__name__': '__feature_probe__'}
+    def fake_read(path, *args, **kwargs):
+        return (fold if str(path).endswith('train.csv') else test).copy()
+    with patch.object(pd, 'read_csv', fake_read):
+        exec(compile(prefix, str(RUN / 'pipelines/2' / name), 'exec'), source_ns)
+        fixture_ns = runpy.run_path(str(RUN / 'skrubify_improve/2' / name))
+        both = skrub.deferred(lambda cb, xgb_frame: (cb, xgb_frame))(fixture_ns['X_cb'], fixture_ns['X_xgb'])
+        got_cb, got_xgb = both.skb.eval()
+    assert_frame_equal(got_cb, source_ns['X_cb'], check_exact=False, rtol=1e-10, atol=1e-10)
+    assert_frame_equal(got_xgb, source_ns['X_xgb'], check_exact=False, rtol=1e-10, atol=1e-10)
+    assert got_xgb.columns.tolist() == source_ns['X_xgb'].columns.tolist()
+    print(name, 'actual source/plan outer-train feature prefix matches', got_cb.shape, got_xgb.shape)
+
+
+os.chdir(DATASET)
+for name in NAMES:
+    ns = runpy.run_path(str(RUN / 'skrubify_improve/2' / name))
+    run_encoder_probes(ns, name)
+    run_actual_prefix(ns, name)
+    print(name, 'all source semantics probes PASS')
