@@ -1,0 +1,17 @@
+---
+description: Use the RX 6950 XT ROCm environment only when asked
+alwaysApply: true
+---
+
+# AMD GPU environment
+
+The ROCm environment lives at `/home/tim/rocm-6950xt-test`.
+`source /home/tim/rocm-6950xt-test/env.sh` activates it.
+
+Use it only when the user explicitly asks for the AMD environment, the ROCm environment, or the GPU. Otherwise use this repo's `uv` environment.
+
+When it is requested:
+
+- Source `env.sh` before any Python, pip, or pipeline command.
+- Do not use `uv run` or this repo's `.venv` for those commands.
+- Run a pipeline from its dataset directory so `./input/...` resolves.
