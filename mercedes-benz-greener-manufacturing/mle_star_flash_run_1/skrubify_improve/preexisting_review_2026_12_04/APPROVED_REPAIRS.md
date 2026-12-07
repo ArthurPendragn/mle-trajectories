@@ -1,5 +1,7 @@
 # Approved repairs to the 14 rejected pre-existing plans
 
+> **Scoring acceptance superseded (2026-12-07):** successful execution and the feature/model repairs below remain valid for their saved file identities. The pooled-versus-mean R² adaptation was not authorized; acceptance claims relying on it are superseded by the [scoring repair](../scoring_review_2026_12_07/README.md).
+
 The user approved the fixes identified in the [22-file review](README.md). These
 repairs change only the fourteen rejected improved scripts. The eight accepted
 scripts and every original/raw conversion remain unchanged. The readable
@@ -35,9 +37,11 @@ was unrolled further. Stratum was not run, following the task-specific criteria.
   test reindexing in improve2/4. Removed train2's invented one-column SVD
   passthrough; it now attempts the same native operation as the source.
 
-These are the approved semantic corrections. Scoring changes from the original
-leaky scripts still include the previously identified leakage fixes and, for
-five-fold scripts, the already documented pooled-versus-mean R² adaptation.
+These are the approved semantic corrections. At this review's recorded revision,
+five-fold scripts still substituted mean-fold R² for the original's pooled OOF
+R². That substitution was subsequently rejected and corrected in the
+[2026-12-07 scoring repair](../scoring_review_2026_12_07/README.md). Historical
+scores below include that defect as well as the identified leakage fixes.
 
 ## Validation
 

@@ -1,0 +1,9 @@
+Running Ablation Experiments...
+
+Baseline (Full Pipeline with Log Transform, Feature Eng, NNLS): R2 = 0.55969
+Ablation 1 (Without Log Target Transform): R2 = 0.55991 (Delta R2: +0.00021)
+Ablation 2 (Without Row Aggregations & Zero-Variance Filtering): R2 = 0.55974 (Delta R2: +0.00004)
+Ablation 3 (Without NNLS Optimization / Uniform Average Blend): R2 = 0.55555 (Delta R2: -0.00415)
+
+--- Ablation Study Conclusion ---
+The component contributing the most to overall performance is: 'NNLS Stacking Optimization' with an impact of +0.00415 R2.

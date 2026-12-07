@@ -42,6 +42,17 @@ Your job is a FAITHFUL TRANSLATION, not a redesign:
 * Keep the original's model family and every hyperparameter value.
 * Keep the original's features and preprocessing semantics, and the original's
   metric and number of folds.
+* Preserve metric AGGREGATION too. Scoring one pooled OOF prediction vector is
+  not equivalent to averaging fold scores. For R2 the difference can be large
+  even with equal fold sizes; this substitution is never a leakage fix. For
+  pooled OOF R2, use the repository's opt-in `PooledR2Scoring` evaluator exactly
+  as documented in the guide's section 9: wrap the usual serial, refit=False
+  grid search in `scoring.finalize(..., environment=pred.skb.get_data())`, with
+  `scoring` an instance imported from `skrubify.scoring`. This preserves the
+  DataOps fits and corrects consumed scores, rankings and best attributes, not
+  merely an extra printed diagnostic. Keep ordinary single-holdout or mean-fold
+  scoring unchanged. This helper requires plain skrub; do not silently replace
+  its aggregation when another engine lacks the evaluation support.
 * Express the original's validation scheme as the CV splitter on
   `mark_as_X(cv=...)`: a manual `KFold`/`StratifiedKFold` fold loop becomes that
   same splitter; a single `train_test_split(test_size=t)` becomes
@@ -239,6 +250,11 @@ with skrub.config_context(eager_data_ops=False):
             print(f"Variant score: {variant_score}")
         print(f"Final Validation Performance: {search.results_['mean_test_score'].iloc[0]}")
 ```
+
+For an original that pools OOF R2, replace only step 4's search construction
+with the `PooledR2Scoring` finalization example in guide section 9. Keep the same
+result/variant/final printing interface. The standard string-scorer skeleton
+above is for single-holdout or mean-fold originals.
 
 Hard requirements:
 

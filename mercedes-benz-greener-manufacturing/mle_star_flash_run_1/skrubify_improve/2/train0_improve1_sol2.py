@@ -2,6 +2,7 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 import skrub
+from skrubify.scoring import PooledR2Scoring
 import xgboost as xgb
 from catboost import CatBoostRegressor
 from sklearn.base import BaseEstimator, RegressorMixin, TransformerMixin
@@ -344,11 +345,13 @@ with skrub.config_context(eager_data_ops=False):
         no_wrap=True,
     )
 
-    # 4. Score mean outer-fold R² of the one-dimensional meta prediction.
+    # 4. Score pooled outer-OOF R² of the one-dimensional meta prediction.
     if __name__ == "__main__":
-        search = pred.skb.make_grid_search(
-            n_jobs=1, fitted=True, refit=False, scoring="r2"
-        )
+        # Score the corrected held-out predictions once, as in the original.
+        scoring = PooledR2Scoring()
+        search = scoring.finalize(pred.skb.make_grid_search(
+            n_jobs=1, fitted=True, refit=False, scoring=scoring, error_score="raise"
+        ), environment=pred.skb.get_data())
         print(search.results_)
         for variant_score in search.results_["mean_test_score"]:
             print(f"Variant score: {variant_score}")

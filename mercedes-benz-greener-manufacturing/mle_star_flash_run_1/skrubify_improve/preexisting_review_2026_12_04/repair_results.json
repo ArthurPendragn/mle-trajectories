@@ -622,5 +622,6 @@
         "persisted_log": "logs/2__train0_improve4_sol2.py.skrub.repaired.txt"
       }
     }
-  }
+  },
+  "historical_acceptance_notice": "Mean-fold substitution for pooled originals was rejected; current scoring acceptance is in ../scoring_review_2026_12_07/acceptance.json. Saved numerical and execution fields describe their recorded file hashes."
 }

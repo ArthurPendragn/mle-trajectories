@@ -1,0 +1,49 @@
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+/home/tim/mle-trajectories/.venv/lib/python3.14/site-packages/sklearn/decomposition/_fastica.py:132: ConvergenceWarning: FastICA did not converge. Consider increasing tolerance or the maximum number of iterations.
+  warnings.warn(
+   mean_test_score
+0         0.554669
+Variant score: 0.5546687528440989
+Final Validation Performance: 0.5546687528440989
+POOLED VALIDATION: {"plan": "/home/tim/mle-trajectories/mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify_improve/2/train0_improve2_sol2.py", "plan_sha256": "e5cc8526c7880b8d0e908df441cdd7f5f1693be72c439784107e713d0ccd3079", "scoring_helper_sha256": "e270a270d413904d8ea6e2dd60a2cd3c3175db99ff0f21ed269410bdc4496a30", "elapsed_s": 141.57300181799997, "variants": [{"candidate_index": 0, "variant": "single", "pooled_r2": 0.5546687528440989, "mean_fold_r2": 0.5619860657402811, "aggregation_delta": -0.007317312896182204, "fold_r2": [0.6565805521675516, 0.5709035858677951, 0.6003672201031323, 0.5633003602616372, 0.4187786103012897], "rows": 3367, "oof_artifact": "train0_improve2_sol2.variant0.csv.gz", "oof_sha256": "273583e0140ed4c3074d3959b7f2c31ea091fe0a256b56520e5f43539f15cac8", "raw_targets_and_exact_outer_fold_identity": true}], "best_candidate_index": 0, "ranking": [{"mean_test_score": 0.5546687528440989}], "n_outer_scoring_calls": 5, "n_splits": 5}

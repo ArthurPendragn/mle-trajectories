@@ -1,5 +1,7 @@
 > **Historical source review:** the findings below have now been repaired. See [the approved repairs and current validation](APPROVED_REPAIRS.md). Code line references and verdicts here apply to the pre-repair hashes in results.json.
 
+> **Historical review:** statements accepting a pooled-OOF/mean-fold R² adaptation are superseded by the [2026-12-07 scoring repair](../scoring_review_2026_12_07/README.md). A metric aggregation change is a defect even when numerically close. Preserve the source/feature findings and recorded hashes as historical evidence.
+
 > Semantic sub-review. Final runtime results and verdicts are in [the combined review](README.md). References below are relative to the run root.
 
 # Read-only verification of the nine train0 plans

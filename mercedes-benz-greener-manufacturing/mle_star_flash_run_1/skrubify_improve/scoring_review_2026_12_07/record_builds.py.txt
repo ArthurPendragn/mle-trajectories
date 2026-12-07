@@ -1,0 +1,15 @@
+import json
+from pathlib import Path
+from skrubify.validate import validate
+root=Path('mercedes-benz-greener-manufacturing/mle_star_flash_run_1')
+evidence=root/'skrubify_improve/scoring_review_2026_12_07'
+results=[]
+for row in json.loads((evidence/'inventory.json').read_text()):
+ if not row['scoring_only_edit']:continue
+ plan=root/row['selected']
+ source=root/'pipelines'/row['path']
+ v=validate(plan, original=source)
+ results.append({'path':row['path'],'ok':v.ok,'build_ok':v.build_ok,'n_nodes':v.info.get('n_nodes'),'cv':v.info.get('cv'),'param_grid':v.info.get('param_grid'),'errors':v.checks.errors,'warnings':v.checks.warnings,'structural':v.structural})
+ assert v.ok,row['path']
+(evidence/'builds.json').write_text(json.dumps(results,indent=2)+'\n')
+print('All six structural checks passed.')

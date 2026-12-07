@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 import skrub
+from skrubify.scoring import PooledR2Scoring
 import xgboost as xgb
 from catboost import CatBoostRegressor
 from lightgbm import LGBMRegressor
@@ -660,9 +661,11 @@ with skrub.config_context(eager_data_ops=False):
     )
 
     if __name__ == "__main__":
-        search = pred.skb.make_grid_search(
-            n_jobs=1, fitted=True, refit=False, scoring="r2"
-        )
+        # Score the corrected held-out predictions once, as in the original.
+        scoring = PooledR2Scoring()
+        search = scoring.finalize(pred.skb.make_grid_search(
+            n_jobs=1, fitted=True, refit=False, scoring=scoring, error_score="raise"
+        ), environment=pred.skb.get_data())
         print(search.results_)
         for variant_score in search.results_["mean_test_score"]:
             print(f"Variant score: {variant_score}")

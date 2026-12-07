@@ -690,10 +690,11 @@ best_score = search.results_["mean_test_score"].iloc[0]   # row 0 = best
 - It is a **pandas DataFrame, sorted best-first** (row 0 has the highest score).
 - `mean_test_score` is the **unweighted mean of the per-fold test scores**
   (sklearn's `cv_results_`), *not* a metric pooled over all out-of-fold rows. The
-  two differ slightly whenever folds have unequal sizes — a script that
-  concatenates OOF predictions and scores them once lands ~1e-9 away from the
-  same pipeline scored here. That gap is structural: it cannot be closed by
-  `make_grid_search`, and it is not a sign of a broken pipeline.
+  difference can be large, even with equally sized folds: R² uses a different
+  target mean and variance in every fold. Neither an unweighted nor a size-weighted
+  mean of fold R² generally equals pooled R². Substituting either for an original's
+  pooled score is a scoring-faithfulness defect, not a leakage correction or an
+  acceptable rounding allowance.
 - **No choices in the plan** → one row, columns `['mean_test_score']`.
 - **With choices** → one row per parameter combination; each named choice becomes
   its own column plus `mean_test_score`. Example with a choice named `"alpha"`:
@@ -711,6 +712,38 @@ Regression: `"r2"`, `"neg_root_mean_squared_error"`,
 strictly-positive targets; predictions must be >= 0).
 Classification: `"accuracy"`, `"roc_auc"`, `"f1"`, `"neg_log_loss"`,
 `"average_precision"`. (`neg_*` scorers are negated so that higher = better.)
+
+### Preserving an original's pooled OOF R²
+
+For conversions whose originals score one R² over all held-out predictions, the
+repository provides an **opt-in** evaluation helper. Ordinary searches retain
+their existing fold-mean behavior. Keep the DataOps plan and its splitter intact:
+
+```python
+from skrubify.scoring import PooledR2Scoring
+
+scoring = PooledR2Scoring()
+search = scoring.finalize(pred.skb.make_grid_search(
+    n_jobs=1, fitted=True, refit=False, scoring=scoring, error_score="raise"
+), environment=pred.skb.get_data())
+print(search.results_)
+```
+
+The scorer captures genuine test predictions in the normal grid search, once per
+fold. Finalization checks raw targets and row/fold alignment against the plan's
+splitter, assembles each candidate's OOF predictions in original row order and
+calls sklearn's `r2_score` once. It updates `mean_test_score`, ranks and all best
+candidate attributes **before consumption**, including for ablations. The column
+name is retained for existing consumers; `score_aggregation_` identifies the
+pooled metric. Original fold diagnostics remain in `fold_r2_` and
+`cv_results_["mean_fold_r2"]`; predictions remain in `oof_predictions_`.
+
+This helper supports native plain-skrub `ParamSearch`, serial evaluation,
+`refit=False`, no train scoring, disjoint test folds and uniquely indexed pandas
+inputs. It preserves sklearn's constant/undefined R² behavior. It never fits a
+model, predicts a second time, or supplies global target statistics to fitting.
+It is not a pooled-scoring API of skrub itself. Stratum's separate scorer/runtime
+support must be checked before using it there.
 
 ### Custom / weighted metrics — declare them in the plan with `with_scoring`
 

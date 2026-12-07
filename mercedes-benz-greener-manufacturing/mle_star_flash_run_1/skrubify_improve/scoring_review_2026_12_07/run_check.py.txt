@@ -1,0 +1,71 @@
+"""Run from the dataset directory with the repository .venv Python.
+
+Usage: python /absolute/path/run_check.py.txt /absolute/path/to/plan.py
+The plan's normal __main__ executes; this hook only persists its finalized results.
+"""
+import hashlib
+import json
+from pathlib import Path
+import runpy
+import sys
+import time
+
+import numpy as np
+import pandas as pd
+from sklearn.metrics import r2_score
+from sklearn.model_selection import KFold
+from skrubify.scoring import PooledR2Scoring
+
+plan = Path(sys.argv[1]).resolve()
+evidence = Path(__file__).resolve().parent
+raw = pd.read_csv('input/train.csv')['y'].to_numpy()
+expected = np.empty(len(raw), dtype=int)
+for fold, (_, rows) in enumerate(KFold(5, shuffle=True, random_state=42).split(raw)):
+    expected[rows] = fold
+original_finalize = PooledR2Scoring.finalize
+captured = []
+
+def finalize(self, search, **kwargs):
+    result = original_finalize(self, search, **kwargs)
+    rows = result.results_
+    variants = []
+    for i, frame in enumerate(result.oof_predictions_):
+        np.testing.assert_array_equal(frame.position, np.arange(len(raw)))
+        np.testing.assert_array_equal(frame.target, raw)
+        np.testing.assert_array_equal(frame.fold, expected)
+        actual = r2_score(raw, frame.prediction.to_numpy())
+        assert actual == result.cv_results_['mean_test_score'][i]
+        learner = result.data_op.skb.make_learner(fitted=False)
+        learner.set_params(**result.cv_results_['params'][i])
+        label = learner.describe_params().get('variant', 'single')
+        artifact = f'{plan.stem}.variant{i}.csv.gz'
+        frame.to_csv(evidence / artifact, index_label='row_index', float_format='%.17g',
+                     compression={'method': 'gzip', 'mtime': 0})
+        variants.append({
+            'candidate_index': i, 'variant': label, 'pooled_r2': actual,
+            'mean_fold_r2': result.cv_results_['mean_fold_r2'][i],
+            'aggregation_delta': actual - result.cv_results_['mean_fold_r2'][i],
+            'fold_r2': result.fold_r2_[i].tolist(),
+            'rows': len(frame), 'oof_artifact': artifact,
+            'oof_sha256': hashlib.sha256((evidence / artifact).read_bytes()).hexdigest(),
+            'raw_targets_and_exact_outer_fold_identity': True,
+        })
+    best = result.best_index_
+    assert result.best_score_ == variants[best]['pooled_r2']
+    assert result.results_.mean_test_score.iloc[0] == result.best_score_
+    assert result.best_params_ == result.cv_results_['params'][best]
+    captured.append({'variants': variants, 'best_candidate_index': best,
+                     'ranking': result.results_.to_dict(orient='records'),
+                     'n_outer_scoring_calls': len(result.scorer_.records),
+                     'n_splits': result.n_splits_})
+    return result
+
+PooledR2Scoring.finalize = finalize
+started = time.perf_counter()
+runpy.run_path(str(plan), run_name='__main__')
+assert len(captured) == 1
+result = {'plan': str(plan), 'plan_sha256': hashlib.sha256(plan.read_bytes()).hexdigest(),
+          'scoring_helper_sha256': hashlib.sha256(Path(sys.modules['skrubify.scoring'].__file__).read_bytes()).hexdigest(),
+          'elapsed_s': time.perf_counter() - started, **captured[0]}
+(evidence / f'{plan.stem}.json').write_text(json.dumps(result, indent=2) + '\n')
+print('POOLED VALIDATION:', json.dumps(result))

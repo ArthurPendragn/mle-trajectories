@@ -1,5 +1,7 @@
 # Verification of the 22 pre-existing improved Mercedes-Benz pipelines
 
+> **Scoring acceptance superseded (2026-12-07):** the earlier permission to substitute mean-fold R² for pooled OOF R² was rejected. Historical scores, hashes and execution evidence below remain unchanged. Current aggregation fixes and acceptance are recorded in the [scoring repair](../scoring_review_2026_12_07/README.md).
+
 > **Approved repairs completed:** all fourteen previously rejected plans have been corrected and verified; all 22 plans in this review now pass the task criteria. See [current changes, feature checks and final-file scores](APPROVED_REPAIRS.md). The source findings and verdicts below describe the pre-repair versions.
 
 Scope: the 75 improved pipelines minus the 49 previously repaired files and four recent follow-ups leaves these **22** exact paths. Three sub-agents independently covered disjoint groups of 9, 7 and 6 files, reading each original and improved plan in full. The parent coordinated runtime and checked the combined findings. No pipeline, original, converter output, or skill was edited.

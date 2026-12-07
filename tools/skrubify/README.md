@@ -269,7 +269,7 @@ no rule errors; 2 carry an advisory warning for a splitter's internal fold loop)
 
 | group | scripts | result |
 |---|---|---|
-| single-pipeline (`train*`, `init_code_*`, `ensemble/*`) | 58 | score identical or within float noise, except `train0_1` at -1.7e-9 (structural: fold-mean vs pooled OOF) and the LightGBM pipelines (see the noise floor below) |
+| single-pipeline (`train*`, `init_code_*`, `ensemble/*`) | 58 | historical execution result: score identical or within float noise, except `train0_1` at -1.7e-9 (fold-mean vs pooled OOF; this substitution is a scoring defect, regardless of magnitude) and the LightGBM pipelines (see the noise floor below) |
 | ablation studies (`ablation_0` … `ablation_9`) | 10 | fused into one `choose_from`; **every** variant score found among the original's printed scores within its printing precision |
 
 ### Reading a score comparison honestly
@@ -344,6 +344,21 @@ Running 22 real scripts surfaced three things no smaller test did:
   0.943729998 vs the original's 0.94373: the residual is structural, since skrub
   averages per-fold accuracies where the original pools all OOF rows into one.
 - Cost per conversion is roughly $0.13-0.55 at these prompt sizes.
+
+### Preserve the original score aggregation
+
+The historical fold-mean/pooled substitutions recorded above are **not accepted
+faithfulness exceptions**. Their observed small deltas do not justify substituting
+one metric aggregation for another. In particular R² can differ substantially
+even with equal fold sizes, because fold target means and variances differ.
+
+For originals that pool OOF predictions and score R² once, use the opt-in
+`PooledR2Scoring` helper in [scoring.py](scoring.py), following section 9 of the
+[DataOps guide](../skrub_dataops_summary.md). It collects held-out predictions
+during the existing native plain-skrub grid search and finalizes the returned
+scores, ranks and best-candidate fields. It performs no extra fits or predictions.
+Other scripts keep native scoring. Run its regression checks with
+`python -m unittest skrubify.test_scoring`; Stratum support is separate.
 
 ## Adding examples
 

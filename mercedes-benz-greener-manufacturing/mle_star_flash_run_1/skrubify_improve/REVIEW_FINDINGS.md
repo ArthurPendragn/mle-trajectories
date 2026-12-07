@@ -339,7 +339,8 @@ directory instead of editing the original script.
    skrub. When checking Stratum, run the same file separately and sequentially
    using the same data and resource settings; report engine defects separately.
 8. **Compare with the original separately.** Explain each changed result using
-   an identified leakage fix or the exact metric aggregation difference.
+   an identified leakage fix. Preserve the original metric aggregation: a
+   fold-mean/pooled substitution is a defect to fix, not an accepted explanation.
 9. **Update the finding ledger.** Distinguish implemented, build-checked,
    feature-checked and scored. Report unresolved items by path.
 
@@ -382,12 +383,16 @@ the runner or another verified scheduler entry point.
   tolerance automatically.
 - An unweighted mean of fold R² values differs from pooled-OOF R² in general.
   That difference need not be around `1e-9`; compare the actual metric
-  definitions. The same issue requires care for other nonlinear metrics.
+  definitions. Substituting it for the original's pooled metric is a scoring
+  defect, regardless of the observed delta. The same issue requires care for
+  other nonlinear metrics. See the [2026-12-07 scoring repair](scoring_review_2026_12_07/README.md).
 - Leakage fixes can move scores in either direction. A plausible delta alone
   does not explain the change: identify the fitted statistic or stopping set
   that changed.
 
-The following full-data scores were reproduced during this review. Both engine
+The following **historical** full-data scores were reproduced during this review.
+Their acceptance of mean-fold scoring for pooled originals is superseded by the
+[2026-12-07 repair](scoring_review_2026_12_07/README.md). Both engine
 columns are rounded to eight decimals; `train0_improve3` differed by roughly
 `1e-9` between runs/engines. The `train0` plans report five-fold mean R²; the
 `train1` and `train2` plans report the single original outer hold-out's R².

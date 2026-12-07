@@ -1,0 +1,14 @@
+test_constant_target_perfect_and_mixed_errors (skrubify.test_scoring.PooledScoringTests.test_constant_target_perfect_and_mixed_errors) ... ok
+test_equal_folds_are_not_equivalent (skrubify.test_scoring.PooledScoringTests.test_equal_folds_are_not_equivalent) ... ok
+test_repeated_scored_rows_are_rejected (skrubify.test_scoring.PooledScoringTests.test_repeated_scored_rows_are_rejected) ... ok
+test_single_holdout_uses_only_scored_rows (skrubify.test_scoring.PooledScoringTests.test_single_holdout_uses_only_scored_rows) ... ok
+test_singleton_folds_can_have_defined_pooled_r2 (skrubify.test_scoring.PooledScoringTests.test_singleton_folds_can_have_defined_pooled_r2) ... ok
+test_undefined_single_holdout_r2 (skrubify.test_scoring.PooledScoringTests.test_undefined_single_holdout_r2) ... ok
+test_unequal_folds_and_original_row_order (skrubify.test_scoring.PooledScoringTests.test_unequal_folds_and_original_row_order) ... ok
+test_unrelated_native_search_still_averages_folds (skrubify.test_scoring.PooledScoringTests.test_unrelated_native_search_still_averages_folds) ... ok
+test_variant_ranking_and_best_attributes_change_together (skrubify.test_scoring.PooledScoringTests.test_variant_ranking_and_best_attributes_change_together) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.675s
+
+OK

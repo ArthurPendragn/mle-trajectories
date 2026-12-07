@@ -1,0 +1,36 @@
+import ast, hashlib, json, subprocess
+from pathlib import Path
+run=Path('mercedes-benz-greener-manufacturing/mle_star_flash_run_1')
+evidence=run/'skrubify_improve/scoring_review_2026_12_07'
+rows=json.loads((evidence/'inventory.json').read_text())
+def computation(text):
+ tree=ast.parse(text)
+ class WithoutScoring(ast.NodeTransformer):
+  def visit_If(self,node):
+   if ast.unparse(node.test)=="__name__ == '__main__'":return None
+   return self.generic_visit(node)
+  def visit_ImportFrom(self,node):
+   return None if node.module=='skrubify.scoring' else node
+ return ast.dump(WithoutScoring().visit(tree),include_attributes=False)
+for row in rows:
+ plan=run/row['selected']
+ baseline=subprocess.check_output(['git','show',f'HEAD:{plan}'],text=True)
+ row['baseline_plan_sha256']=hashlib.sha256(baseline.encode()).hexdigest()
+ row['computation_ast_unchanged']=computation(baseline)==computation(plan.read_text())
+ assert row['computation_ast_unchanged'],row['path']
+ metrics=[m for m in row['source_metrics'] if m['call'].startswith('r2_score')]
+ holdout=[m for m in row['source_metrics'] if m['call'].startswith('train_test_split')]
+ row['aggregation']='pooled_oof_r2' if not holdout else 'single_holdout_r2'
+ if row['aggregation']=='pooled_oof_r2':
+  assert all(ast.unparse(ast.parse(m['call'], mode='eval').body.args[0]) != 'y_val' for m in metrics)
+  row['aggregation_evidence']=[m for m in metrics if 'oof' in m['call'].lower()]
+ else:
+  assert all('y_val' in m['call'] for m in metrics),row['path']
+  row['aggregation_evidence']=metrics
+  assert plan.read_text()==baseline,row['path']
+ row['scoring_only_edit']=plan.read_text()!=baseline
+assert sum(r['scoring_only_edit'] for r in rows)==6
+assert sum(r['aggregation']=='pooled_oof_r2' for r in rows)==6
+(evidence/'inventory.json').write_text(json.dumps(rows,indent=2)+'\n')
+print('81 source aggregations classified: 6 pooled OOF, 75 holdouts; no mean-fold originals.')
+print('81 computation ASTs match HEAD. Exactly six scoring-only edits; all 75 other files unchanged.')

@@ -1,0 +1,32 @@
+import hashlib,json,os,re,subprocess,sys,tempfile,time
+from pathlib import Path
+from skrubify.validate import parse_score
+root=Path('/home/tim/mle-trajectories')
+data=root/'mercedes-benz-greener-manufacturing'
+run=data/'mle_star_flash_run_1'
+evidence=run/'skrubify_improve/scoring_review_2026_12_07'
+env=dict(os.environ,OMP_NUM_THREADS='2',OPENBLAS_NUM_THREADS='2',MKL_NUM_THREADS='2',LOKY_MAX_CPU_COUNT='2',MPLCONFIGDIR='/tmp/mpl-mercedes')
+checks=[]
+paths=[('holdout','skrubify/2/init_code_3_sol2.py'),('source_improve1','pipelines/2/train0_improve1_sol2.py'),('source_ablation','pipelines/2/ablation_1_sol2.py')]
+for label,relative in paths:
+ p=run/relative
+ print('START',label,flush=True)
+ start=time.monotonic()
+ with tempfile.TemporaryDirectory(prefix='mercedes-scoring-') as tmp:
+  cwd=Path(tmp);(cwd/'input').symlink_to(data/'input',target_is_directory=True)
+  with (evidence/f'{label}.log').open('w') as log:
+   proc=subprocess.run([sys.executable,str(p)],cwd=cwd,env=env,stdout=log,stderr=subprocess.STDOUT)
+ text=(evidence/f'{label}.log').read_text()
+ assert proc.returncode==0,text[-4000:]
+ if label=='source_ablation':
+  scores=[{'variant':m[0],'score':float(m[1])} for m in re.findall(r'^(.*): R2 = ([0-9.]+)',text,re.MULTILINE)]
+  assert len(scores)==4,scores
+ else:scores=[{'score':parse_score(text)}]
+ if label=='holdout':assert scores[0]['score']==0.6518412099257843,scores
+ checks.append({'label':label,'file':relative,'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'exit':proc.returncode,'seconds':time.monotonic()-start,'scores':scores})
+ print('END',checks[-1],flush=True)
+ (evidence/'followup.json').write_text(json.dumps(checks,indent=2)+'\n')
+with (evidence/'regressions.log').open('w') as log:
+ p=subprocess.run([sys.executable,'-m','unittest','skrubify.test_scoring','-v'],cwd=root,env=env,stdout=log,stderr=subprocess.STDOUT)
+assert p.returncode==0,(evidence/'regressions.log').read_text()
+print('Regression tests passed',flush=True)

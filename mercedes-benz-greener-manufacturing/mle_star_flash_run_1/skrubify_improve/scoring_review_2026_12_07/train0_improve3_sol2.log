@@ -1,0 +1,5 @@
+   mean_test_score
+0         0.555489
+Variant score: 0.555489214214252
+Final Validation Performance: 0.555489214214252
+POOLED VALIDATION: {"plan": "/home/tim/mle-trajectories/mercedes-benz-greener-manufacturing/mle_star_flash_run_1/skrubify_improve/2/train0_improve3_sol2.py", "plan_sha256": "b0238ce151cd717942be035da817492cb11927035d76bbcb44d63c3fd8e5d1ac", "scoring_helper_sha256": "e270a270d413904d8ea6e2dd60a2cd3c3175db99ff0f21ed269410bdc4496a30", "elapsed_s": 154.89152951999995, "variants": [{"candidate_index": 0, "variant": "single", "pooled_r2": 0.555489214214252, "mean_fold_r2": 0.5630046907858897, "aggregation_delta": -0.007515476571637647, "fold_r2": [0.6553205934817294, 0.5815251522946776, 0.606556229271634, 0.5555852439546024, 0.41603623492680475], "rows": 3367, "oof_artifact": "train0_improve3_sol2.variant0.csv.gz", "oof_sha256": "58df2c1adfd96c31b886df57fe62d0e38902c9c38b7d6697fa57d43c92220a77", "raw_targets_and_exact_outer_fold_identity": true}], "best_candidate_index": 0, "ranking": [{"mean_test_score": 0.555489214214252}], "n_outer_scoring_calls": 5, "n_splits": 5}

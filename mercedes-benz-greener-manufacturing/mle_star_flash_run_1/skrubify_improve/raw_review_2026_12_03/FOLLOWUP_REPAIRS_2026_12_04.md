@@ -1,5 +1,7 @@
 # Mercedes-Benz follow-up — readability revision, 2026-12-04
 
+> **Scoring acceptance superseded (2026-12-07):** the restored readable computation below is preserved. `2/ablation_1_sol2.py` and `2/train0_improve1_sol2.py` subsequently required pooled OOF R² instead of mean-fold R². Their hashes/scores below identify the historical versions; see the [scoring repair](../scoring_review_2026_12_07/README.md) for current evidence.
+
 The four recent decompositions have been simplified following the maintainer's
 clarification: **prefer representative, readable user code; expose additional
 nodes only when that does not require substantial scaffolding.** Some hidden
