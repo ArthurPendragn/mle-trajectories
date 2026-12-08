@@ -1,12 +1,17 @@
 from __future__ import annotations
 
+import contextlib
+import datetime
+import io
 import json
+import math
 import os
 import stat
 import subprocess
 import tempfile
 import tomllib
 import unittest
+import warnings
 import zipfile
 from pathlib import Path
 
@@ -29,6 +34,8 @@ def _make_synthetic_mle_star_repo(
     metric_in_desc: str = "accuracy",
     task_desc: str | None = None,
     drop_disk_file: str | None = None,
+    answer_csv: str | None = None,
+    submission_csv: str | None = "y\n1\n",
 ) -> tuple[Path, Path]:
     repo = root / "mle-star-stratum"
     run_dir = repo / "machine_learning_engineering" / "workspace" / workspace_name / task_name
@@ -94,7 +101,8 @@ def _make_synthetic_mle_star_repo(
     (sol2 / "input" / "train.csv").write_text("a,b\n1,2\n", encoding="utf-8")
     (sol2 / "catboost_info" / "meta.tsv").write_text("x\n", encoding="utf-8")
     (sol2 / "submission.csv").write_text("y\n1\n", encoding="utf-8")
-    (ens / "final" / "submission.csv").write_text("y\n1\n", encoding="utf-8")
+    if submission_csv is not None:
+        (ens / "final" / "submission.csv").write_text(submission_csv, encoding="utf-8")
     (ens / "final" / "extra.py").write_text("# should not be copied\n", encoding="utf-8")
     (ens / "input" / "test.csv").write_text("a\n1\n", encoding="utf-8")
     (ens / "catboost_info" / "meta.tsv").write_text("x\n", encoding="utf-8")
@@ -169,6 +177,8 @@ def _make_synthetic_mle_star_repo(
             "n_source": 100,
         }
         (holdout_dir / "meta.json").write_text(json.dumps(meta_payload, indent=2), encoding="utf-8")
+        if answer_csv is not None:
+            (holdout_dir / "answer.csv").write_text(answer_csv, encoding="utf-8")
 
     return repo, run_dir
 
@@ -554,6 +564,288 @@ class ImportMleStarTest(unittest.TestCase):
                 imp.execute_import(plan)
             self.assertIn("meta.json", str(ctx.exception))
             self.assertFalse((target_repo / "no-meta-task").exists())
+
+    def test_score_holdout_submission_all_metrics(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+
+            def write_pair(name: str, ans: str, sub: str) -> tuple[Path, Path]:
+                a = d / f"{name}_ans.csv"
+                s = d / f"{name}_sub.csv"
+                a.write_text(ans, encoding="utf-8")
+                s.write_text(sub, encoding="utf-8")
+                return a, s
+
+            a, s = write_pair(
+                "acc",
+                "Survived\n0\n1\n1\n0\n",
+                "PassengerId,Survived\n10,0\n11,1\n12,0\n13,0\n",
+            )
+            score, n_rows, note = imp.score_holdout_submission("accuracy", a, s)
+            self.assertAlmostEqual(score, 0.75)
+            self.assertEqual(n_rows, 4)
+            self.assertIsNone(note)
+
+            a, s = write_pair(
+                "auc",
+                "target\n0\n0\n1\n1\n",
+                "id,target\n1,0.1\n2,0.4\n3,0.35\n4,0.8\n",
+            )
+            score, n_rows, note = imp.score_holdout_submission("area_under_the_roc_curve", a, s)
+            self.assertAlmostEqual(score, 0.75)
+            self.assertEqual(n_rows, 4)
+            self.assertIsNone(note)
+
+            a, s = write_pair(
+                "logloss",
+                "target\n0\n1\n0\n1\n",
+                "Id,target\n1,0.0\n2,1.0\n3,0.2\n4,0.8\n",
+            )
+            score, n_rows, note = imp.score_holdout_submission("log_loss", a, s)
+            expected_ll = -(2 * math.log(1.0 - 1e-15) + 2 * math.log(0.8)) / 4.0
+            self.assertAlmostEqual(score, expected_ll, places=9)
+            self.assertEqual(n_rows, 4)
+            self.assertIsNone(note)
+
+            a, s = write_pair(
+                "r2",
+                "y\n1.0\n2.0\n3.0\n4.0\n",
+                "Unnamed: 0,y\n0,1.0\n1,2.0\n2,3.0\n3,4.0\n",
+            )
+            score, n_rows, note = imp.score_holdout_submission("r2", a, s)
+            self.assertAlmostEqual(score, 1.0)
+            self.assertEqual(n_rows, 4)
+            self.assertIsNone(note)
+
+            a, s = write_pair(
+                "mae",
+                "pressure\n10.0\n20.0\n30.0\n",
+                "id,pressure\n1,11.0\n2,18.0\n3,33.0\n",
+            )
+            score, n_rows, note = imp.score_holdout_submission("mean_absolute_error", a, s)
+            self.assertAlmostEqual(score, 2.0)
+            self.assertEqual(n_rows, 3)
+            self.assertIsNone(note)
+
+            a, s = write_pair(
+                "rmse",
+                "price\n3.0\n5.0\n",
+                "key,price\na,3.0\nb,9.0\n",
+            )
+            score, n_rows, note = imp.score_holdout_submission("root_mean_squared_error", a, s)
+            self.assertAlmostEqual(score, math.sqrt(8.0))
+            self.assertEqual(n_rows, 2)
+            self.assertIsNone(note)
+
+            a, s = write_pair(
+                "rmsle_multi",
+                "formation_energy_ev_natom,bandgap_energy_ev\n1.0,2.0\n3.0,4.0\n",
+                "id,bandgap_energy_ev,formation_energy_ev_natom\n1,2.0,1.5\n2,6.0,3.0\n",
+            )
+            score, n_rows, note = imp.score_holdout_submission(
+                "root_mean_squared_logarithmic_error", a, s
+            )
+            col0 = math.sqrt(((math.log1p(1.0) - math.log1p(1.5)) ** 2) / 2.0)
+            col1 = math.sqrt(((math.log1p(4.0) - math.log1p(6.0)) ** 2) / 2.0)
+            self.assertAlmostEqual(score, (col0 + col1) / 2.0, places=12)
+            self.assertEqual(n_rows, 2)
+            self.assertIsNone(note)
+
+    def test_multiclass_log_loss_variants_and_zero_warnings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+
+            species = ["Quercus_Chrysolepis", "Alnus", "Acer_Capillipes", "Betula_Pendula", "Zelkova"]
+            ans_path = d / "species_ans.csv"
+            ans_path.write_text("species\n" + "\n".join(species) + "\n", encoding="utf-8")
+            shuffled_cols = ["Zelkova", "Acer_Capillipes", "Quercus_Chrysolepis", "Betula_Pendula", "Alnus"]
+            rows = []
+            for idx, sp in enumerate(species):
+                probs = [0.996 if c == sp else 0.001 for c in shuffled_cols]
+                rows.append(",".join([str(idx), *(str(p) for p in probs)]))
+            sub_path = d / "species_sub.csv"
+            sub_path.write_text("id," + ",".join(shuffled_cols) + "\n" + "\n".join(rows) + "\n", encoding="utf-8")
+
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                score, n_rows, note = imp.score_holdout_submission(
+                    "multiclass_log_loss", ans_path, sub_path
+                )
+            user_warnings = [w for w in caught if issubclass(w.category, UserWarning)]
+            self.assertEqual(user_warnings, [])
+            self.assertLess(score, 0.01)
+            self.assertEqual(n_rows, 5)
+            self.assertIsNone(note)
+
+            cls_ans = d / "cls_ans.csv"
+            cls_ans.write_text("target\nClass_1\nClass_2\nClass_3\n", encoding="utf-8")
+            cls_sub = d / "cls_sub.csv"
+            cls_sub.write_text(
+                "id,Class_1,Class_2,Class_3\n1,1.8,0.1,0.1\n2,0.1,1.8,0.1\n3,0.1,0.1,1.8\n",
+                encoding="utf-8",
+            )
+            score, n_rows, note = imp.score_holdout_submission("multiclass_log_loss", cls_ans, cls_sub)
+            self.assertAlmostEqual(score, -math.log(0.9), places=9)
+            self.assertEqual(n_rows, 3)
+            self.assertIsNone(note)
+
+            missing_sub = d / "cls_missing_sub.csv"
+            missing_sub.write_text(
+                "id,Class_1,Class_2\n1,0.9,0.1\n2,0.1,0.9\n3,0.5,0.5\n",
+                encoding="utf-8",
+            )
+            score, n_rows, note = imp.score_holdout_submission("multiclass_log_loss", cls_ans, missing_sub)
+            self.assertTrue(math.isfinite(score))
+            self.assertEqual(n_rows, 3)
+            self.assertIsNotNone(note)
+            self.assertIn("Class_3", note)
+
+            hard_zero_sub = d / "hard_zero_sub.csv"
+            hard_zero_sub.write_text("id,target\n1,0\n2,1\n3,2\n", encoding="utf-8")
+            score, n_rows, note = imp.score_holdout_submission("multiclass_log_loss", cls_ans, hard_zero_sub)
+            self.assertLess(score, 1e-12)
+            self.assertEqual(n_rows, 3)
+            self.assertEqual(
+                note,
+                "hard labels converted to one-hot (not comparable to probability submissions); "
+                "treated integer labels as 0-based",
+            )
+
+            hard_cls_sub = d / "hard_cls_sub.csv"
+            hard_cls_sub.write_text("id,target\n1,Class_1\n2,Class_2\n3,Class_3\n", encoding="utf-8")
+            score, n_rows, note = imp.score_holdout_submission("multiclass_log_loss", cls_ans, hard_cls_sub)
+            self.assertLess(score, 1e-12)
+            self.assertEqual(
+                note,
+                "hard labels converted to one-hot (not comparable to probability submissions)",
+            )
+
+    def test_score_holdout_submission_error_cases(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+
+            ans = d / "ans.csv"
+            ans.write_text("y\n1.0\n2.0\n3.0\n", encoding="utf-8")
+
+            sub_short = d / "short.csv"
+            sub_short.write_text("y\n1.0\n2.0\n", encoding="utf-8")
+            with self.assertRaises(imp.ImportSpecError):
+                imp.score_holdout_submission("root_mean_squared_error", ans, sub_short)
+
+            sub_nan = d / "nan.csv"
+            sub_nan.write_text("y\n1.0\n\n3.0\n", encoding="utf-8")
+            with self.assertRaises(imp.ImportSpecError):
+                imp.score_holdout_submission("root_mean_squared_error", ans, sub_nan)
+
+            sub_bad = d / "bad.csv"
+            sub_bad.write_text("y\n1.0\nabc\n3.0\n", encoding="utf-8")
+            with self.assertRaises(imp.ImportSpecError):
+                imp.score_holdout_submission("mean_absolute_error", ans, sub_bad)
+
+            sub_neg = d / "neg.csv"
+            sub_neg.write_text("y\n1.0\n-0.5\n3.0\n", encoding="utf-8")
+            with self.assertRaises(imp.ImportSpecError):
+                imp.score_holdout_submission("root_mean_squared_logarithmic_error", ans, sub_neg)
+
+            ans_multi = d / "ans_multi.csv"
+            ans_multi.write_text("t1,t2\n1.0,2.0\n3.0,4.0\n", encoding="utf-8")
+            sub_missing_col = d / "sub_missing_col.csv"
+            sub_missing_col.write_text("id,t1\n1,1.0\n2,3.0\n", encoding="utf-8")
+            with self.assertRaises(imp.ImportSpecError):
+                imp.score_holdout_submission(
+                    "root_mean_squared_logarithmic_error", ans_multi, sub_missing_col
+                )
+
+            sub_ok = d / "ok.csv"
+            sub_ok.write_text("y\n1.0\n2.0\n3.0\n", encoding="utf-8")
+            with self.assertRaises(imp.ImportSpecError):
+                imp.score_holdout_submission("not_a_real_metric", ans, sub_ok)
+
+    def test_end_to_end_import_writes_and_validates_test_scores_toml(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            target_repo = base / "repo"
+            target_repo.mkdir()
+            _, run_dir = _make_synthetic_mle_star_repo(
+                base / "src",
+                task_name="scored-titanic",
+                answer_csv="Survived\n0\n1\n1\n0\n",
+                submission_csv="PassengerId,Survived\n1,0\n2,1\n3,0\n4,0\n",
+            )
+
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = imp.main([str(run_dir), "--repo-root", str(target_repo)])
+            self.assertEqual(rc, 0)
+            self.assertIn(", test 0.75", buf.getvalue())
+
+            ds_dir = target_repo / "scored-titanic"
+            out_run = ds_dir / "mle_star_flash_run_1"
+            ts_path = out_run / "test_scores.toml"
+            self.assertTrue(ts_path.is_file())
+
+            raw_ts = tomllib.loads(ts_path.read_text(encoding="utf-8"))
+            self.assertEqual(raw_ts["metric"], "accuracy")
+            self.assertIsInstance(raw_ts["scored_at"], datetime.date)
+            self.assertIn("eval/holdouts/scored-titanic/answer.csv (4 rows)", raw_ts["note"])
+            self.assertAlmostEqual(raw_ts["final"]["score"], 0.75)
+            self.assertEqual(raw_ts["final"]["pipeline"], "final_solution")
+
+            loaded = registry.load_dataset(ds_dir)
+            self.assertEqual(loaded.warnings, [])
+            reg_run = loaded.runs[0]
+            self.assertEqual(reg_run.warnings, [])
+            self.assertIsNotNone(reg_run.test)
+            self.assertAlmostEqual(reg_run.test.final, 0.75)
+            self.assertEqual(reg_run.test.final_pipeline, "final_solution")
+            final_steps = [s for s in reg_run.steps if s.module == "final_solution"]
+            self.assertEqual(len(final_steps), 1)
+            self.assertAlmostEqual(final_steps[0].test_score, 0.75)
+
+    def test_no_test_scores_flag_and_missing_files_skip_test_scores(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            target_repo = base / "repo"
+            target_repo.mkdir()
+
+            _, run_with_both = _make_synthetic_mle_star_repo(
+                base / "src_flag",
+                task_name="skip-flag-task",
+                answer_csv="Survived\n0\n1\n",
+                submission_csv="PassengerId,Survived\n1,0\n2,1\n",
+            )
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = imp.main([str(run_with_both), "--repo-root", str(target_repo), "--no-test-scores"])
+            self.assertEqual(rc, 0)
+            self.assertNotIn(", test ", buf.getvalue())
+            out_flag = target_repo / "skip-flag-task" / "mle_star_flash_run_1"
+            self.assertFalse((out_flag / "test_scores.toml").exists())
+            self.assertIsNone(registry.load_dataset(target_repo / "skip-flag-task").runs[0].test)
+
+            _, run_no_ans = _make_synthetic_mle_star_repo(
+                base / "src_no_ans",
+                task_name="no-answer-task",
+                answer_csv=None,
+                submission_csv="PassengerId,Survived\n1,0\n2,1\n",
+            )
+            plan_no_ans = imp.build_import_plan(run_no_ans, repo_root=target_repo)
+            self.assertIsNone(plan_no_ans.holdout_score)
+            rep_no_ans = imp.execute_import(plan_no_ans)
+            self.assertIsNone(rep_no_ans.test_score)
+            self.assertFalse((rep_no_ans.run_dir / "test_scores.toml").exists())
+
+            _, run_no_sub = _make_synthetic_mle_star_repo(
+                base / "src_no_sub",
+                task_name="no-sub-task",
+                answer_csv="Survived\n0\n1\n",
+                submission_csv=None,
+            )
+            plan_no_sub = imp.build_import_plan(run_no_sub, repo_root=target_repo)
+            self.assertIsNone(plan_no_sub.holdout_score)
+            rep_no_sub = imp.execute_import(plan_no_sub)
+            self.assertIsNone(rep_no_sub.test_score)
+            self.assertFalse((rep_no_sub.run_dir / "test_scores.toml").exists())
 
 
 if __name__ == "__main__":

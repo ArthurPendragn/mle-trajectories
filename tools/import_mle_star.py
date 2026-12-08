@@ -20,8 +20,9 @@ import shutil
 import sys
 import tomllib
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
-from typing import Literal
+from typing import Any, Callable, Literal
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
@@ -85,6 +86,17 @@ class FileCopy:
 
 
 @dataclass(frozen=True)
+class HoldoutScore:
+    score: float
+    metric: str
+    n_rows: int
+    pipeline: str | None
+    scored_at: str
+    note: str | None
+    final_note: str | None
+
+
+@dataclass(frozen=True)
 class ImportPlan:
     source: SourceRunSpec
     dataset: DatasetSpec
@@ -96,6 +108,7 @@ class ImportPlan:
     copies: tuple[FileCopy, ...]
     expected_modules: tuple[str, ...]
     dataset_exists: bool
+    holdout_score: HoldoutScore | None = None
 
 
 @dataclass(frozen=True)
@@ -106,6 +119,7 @@ class ImportReport:
     n_steps: int
     created_dataset_files: tuple[str, ...]
     warnings: tuple[str, ...]
+    test_score: float | None = None
 
 
 _WORKSPACE_RE = re.compile(
@@ -381,6 +395,342 @@ def _collect_copies(source: SourceRunSpec) -> tuple[FileCopy, ...]:
     return tuple(copies)
 
 
+_ID_COLUMNS = frozenset({
+    "id",
+    "Id",
+    "ID",
+    "PassengerId",
+    "key",
+    "index",
+    "Index",
+    "Unnamed: 0",
+})
+
+
+def _to_float_array(series: Any, label: str) -> Any:
+    import numpy as np
+    import pandas as pd
+
+    if series.isna().any():
+        raise ImportSpecError(f"{label}: contains NaN values")
+    try:
+        numeric = pd.to_numeric(series, errors="raise")
+    except (ValueError, TypeError) as exc:
+        raise ImportSpecError(f"{label}: invalid numeric values ({exc})") from None
+    arr = numeric.to_numpy(dtype=float)
+    if not np.all(np.isfinite(arr)):
+        raise ImportSpecError(f"{label}: contains non-finite values")
+    return arr
+
+
+def _extract_single_series(y_true: Any, sub: Any) -> tuple[Any, Any]:
+    if y_true.shape[1] != 1:
+        raise ImportSpecError(
+            f"expected 1 target column in answer.csv, got {y_true.shape[1]} ({list(y_true.columns)})"
+        )
+    target_col = y_true.columns[0]
+    if target_col in sub.columns:
+        pred = sub[target_col]
+    elif sub.shape[1] == 1:
+        pred = sub.iloc[:, 0]
+    else:
+        raise ImportSpecError(
+            f"submission missing target column {target_col!r} (columns: {list(sub.columns)})"
+        )
+    return y_true.iloc[:, 0], pred
+
+
+def _extract_aligned_numeric(y_true: Any, sub: Any) -> tuple[Any, Any]:
+    import numpy as np
+
+    target_cols = list(y_true.columns)
+    if len(target_cols) == 1:
+        yt_s, yp_s = _extract_single_series(y_true, sub)
+        return (
+            _to_float_array(yt_s, f"answer[{target_cols[0]}]"),
+            _to_float_array(yp_s, "submission"),
+        )
+    missing = [c for c in target_cols if c not in sub.columns]
+    if missing:
+        raise ImportSpecError(f"submission missing target column(s): {', '.join(missing)}")
+    yt = np.column_stack([_to_float_array(y_true[c], f"answer[{c}]") for c in target_cols])
+    yp = np.column_stack([_to_float_array(sub[c], f"submission[{c}]") for c in target_cols])
+    return yt, yp
+
+
+def _normalize_hard_labels(raw: Any, classes: list[str]) -> tuple[list[str], bool]:
+    import numpy as np
+    import pandas as pd
+
+    if raw.isna().any():
+        raise ImportSpecError("submission: contains NaN values")
+    if pd.api.types.is_float_dtype(raw):
+        arr = raw.to_numpy(dtype=float)
+        if not np.all(np.isfinite(arr)):
+            raise ImportSpecError("submission: contains non-finite values")
+        if not np.all(arr == np.floor(arr)):
+            raise ImportSpecError(
+                "single-column multiclass_log_loss submission has non-integer values"
+            )
+        preds = [str(int(v)) for v in arr]
+    else:
+        preds = [str(v).strip() for v in raw.tolist()]
+
+    class_set = set(classes)
+    if all(p in class_set for p in preds):
+        return preds, False
+
+    ci_map = {c.lower(): c for c in classes}
+    if all(p.lower() in ci_map for p in preds):
+        return [ci_map[p.lower()] for p in preds], False
+
+    if all(re.fullmatch(r"-?\d+", p) for p in preds):
+        int_preds = [int(p) for p in preds]
+        one_based = [f"Class_{i}" for i in int_preds]
+        if all(c in class_set for c in one_based):
+            return one_based, False
+        zero_based_class = [f"Class_{i + 1}" for i in int_preds]
+        if all(c in class_set for c in zero_based_class):
+            return zero_based_class, True
+        if all(0 <= i < len(classes) for i in int_preds):
+            return [classes[i] for i in int_preds], True
+
+    unknown = sorted(set(preds) - class_set)
+    preview = ", ".join(unknown[:5])
+    raise ImportSpecError(f"submission has unknown class label(s): {preview}")
+
+
+def _score_accuracy(y_true: Any, sub: Any) -> tuple[float, str | None]:
+    import numpy as np
+    import pandas as pd
+    from sklearn import metrics
+
+    yt_s, yp_s = _extract_single_series(y_true, sub)
+    if yt_s.isna().any():
+        raise ImportSpecError("answer: contains NaN values")
+    if yp_s.isna().any():
+        raise ImportSpecError("submission: contains NaN values")
+    yt_is_bool = pd.api.types.is_bool_dtype(yt_s)
+    yp_is_numeric = pd.api.types.is_numeric_dtype(yp_s) and not pd.api.types.is_bool_dtype(yp_s)
+    if (pd.api.types.is_numeric_dtype(yt_s) and not yt_is_bool) or (yt_is_bool and yp_is_numeric):
+        yt = _to_float_array(yt_s, "answer")
+        yp = _to_float_array(yp_s, "submission")
+        if (
+            np.all(np.isin(yt, [0.0, 1.0]))
+            and not np.all(yp == np.floor(yp))
+            and np.all((yp >= 0.0) & (yp <= 1.0))
+        ):
+            yt = yt.astype(np.int64)
+            yp = (yp >= 0.5).astype(np.int64)
+        elif np.all(yt == np.floor(yt)) and np.all(yp == np.floor(yp)):
+            yt = yt.astype(np.int64)
+            yp = yp.astype(np.int64)
+        try:
+            return float(metrics.accuracy_score(yt, yp)), None
+        except ValueError as exc:
+            raise ImportSpecError(f"accuracy scoring failed: {exc}") from None
+    return float(metrics.accuracy_score(yt_s.astype(str), yp_s.astype(str))), None
+
+
+def _score_roc_auc(y_true: Any, sub: Any) -> tuple[float, str | None]:
+    import pandas as pd
+    from sklearn import metrics
+
+    yt_s, yp_s = _extract_single_series(y_true, sub)
+    if yt_s.isna().any():
+        raise ImportSpecError("answer: contains NaN values")
+    yp = _to_float_array(yp_s, "submission")
+    if pd.api.types.is_bool_dtype(yt_s):
+        yt = yt_s.astype(int).to_numpy()
+    elif pd.api.types.is_numeric_dtype(yt_s):
+        yt = _to_float_array(yt_s, "answer")
+    else:
+        yt = yt_s.astype(str).to_numpy()
+    try:
+        return float(metrics.roc_auc_score(yt, yp)), None
+    except ValueError as exc:
+        raise ImportSpecError(f"area_under_the_roc_curve scoring failed: {exc}") from None
+
+
+def _score_binary_log_loss(y_true: Any, sub: Any) -> tuple[float, str | None]:
+    import numpy as np
+    import pandas as pd
+    from sklearn import metrics
+
+    yt_s, yp_s = _extract_single_series(y_true, sub)
+    if yt_s.isna().any():
+        raise ImportSpecError("answer: contains NaN values")
+    if pd.api.types.is_bool_dtype(yt_s):
+        yt = yt_s.astype(int).to_numpy()
+    else:
+        yt_f = _to_float_array(yt_s, "answer")
+        if not np.all(np.isin(yt_f, [0.0, 1.0])):
+            raise ImportSpecError("log_loss requires binary targets in {0, 1}")
+        yt = yt_f.astype(int)
+    yp = np.clip(_to_float_array(yp_s, "submission"), 1e-15, 1.0 - 1e-15)
+    try:
+        return float(metrics.log_loss(yt, yp, labels=[0, 1])), None
+    except ValueError as exc:
+        raise ImportSpecError(f"log_loss scoring failed: {exc}") from None
+
+
+def _score_multiclass_log_loss(y_true: Any, sub: Any) -> tuple[float, str | None]:
+    import numpy as np
+    from sklearn import metrics
+
+    if y_true.shape[1] != 1:
+        raise ImportSpecError(
+            f"expected 1 target column in answer.csv, got {y_true.shape[1]} ({list(y_true.columns)})"
+        )
+    yt_s = y_true.iloc[:, 0]
+    if yt_s.isna().any():
+        raise ImportSpecError("answer: contains NaN values")
+    yt = yt_s.astype(str)
+    classes = sorted(set(yt.tolist()))
+    if len(classes) < 2:
+        raise ImportSpecError("multiclass_log_loss requires at least 2 classes")
+
+    n_rows = len(yt)
+    n_classes = len(classes)
+    note: str | None = None
+
+    if sub.shape[1] == 1:
+        labels, zero_based = _normalize_hard_labels(sub.iloc[:, 0], classes)
+        class_to_idx = {c: i for i, c in enumerate(classes)}
+        proba = np.zeros((n_rows, n_classes), dtype=float)
+        idx = [class_to_idx[c] for c in labels]
+        proba[np.arange(n_rows), idx] = 1.0
+        note = "hard labels converted to one-hot (not comparable to probability submissions)"
+        if zero_based:
+            note += "; treated integer labels as 0-based"
+    else:
+        col_for_class = {c: c for c in classes if c in sub.columns}
+        if not col_for_class:
+            prefixed = {c: f"Class_{c}" for c in classes if f"Class_{c}" in sub.columns}
+            shifted = {
+                c: f"Class_{int(c) + 1}"
+                for c in classes
+                if c.isdigit() and f"Class_{int(c) + 1}" in sub.columns
+            }
+            col_for_class = shifted if len(shifted) > len(prefixed) else prefixed
+        if not col_for_class:
+            raise ImportSpecError(
+                f"submission columns {list(sub.columns)[:10]} do not match any target classes"
+            )
+
+        proba = np.zeros((n_rows, n_classes), dtype=float)
+        missing: list[str] = []
+        for j, cls in enumerate(classes):
+            sub_col = col_for_class.get(cls)
+            if sub_col is None:
+                missing.append(cls)
+            else:
+                proba[:, j] = _to_float_array(sub[sub_col], f"submission[{sub_col}]")
+        if missing:
+            preview = ", ".join(missing[:5])
+            suffix = f" (+{len(missing) - 5} more)" if len(missing) > 5 else ""
+            note = f"filled {len(missing)} missing class column(s) with 0.0: {preview}{suffix}"
+
+    row_sums = proba.sum(axis=1, keepdims=True)
+    pos = row_sums[:, 0] > 0
+    proba[pos] = proba[pos] / row_sums[pos]
+    proba = np.clip(proba, 1e-15, 1.0 - 1e-15)
+    proba = proba / proba.sum(axis=1, keepdims=True)
+    try:
+        score = float(metrics.log_loss(yt, proba, labels=classes))
+    except ValueError as exc:
+        raise ImportSpecError(f"multiclass_log_loss scoring failed: {exc}") from None
+    return score, note
+
+
+def _score_r2(y_true: Any, sub: Any) -> tuple[float, str | None]:
+    from sklearn import metrics
+
+    yt, yp = _extract_aligned_numeric(y_true, sub)
+    return float(metrics.r2_score(yt, yp)), None
+
+
+def _score_mae(y_true: Any, sub: Any) -> tuple[float, str | None]:
+    from sklearn import metrics
+
+    yt, yp = _extract_aligned_numeric(y_true, sub)
+    return float(metrics.mean_absolute_error(yt, yp)), None
+
+
+def _score_rmse(y_true: Any, sub: Any) -> tuple[float, str | None]:
+    from sklearn import metrics
+
+    yt, yp = _extract_aligned_numeric(y_true, sub)
+    return float(metrics.root_mean_squared_error(yt, yp)), None
+
+
+def _score_rmsle(y_true: Any, sub: Any) -> tuple[float, str | None]:
+    import numpy as np
+    from sklearn import metrics
+
+    yt, yp = _extract_aligned_numeric(y_true, sub)
+    if np.any(yt < 0):
+        raise ImportSpecError("root_mean_squared_logarithmic_error: negative target values")
+    if np.any(yp < 0):
+        raise ImportSpecError("root_mean_squared_logarithmic_error: negative predictions")
+    return float(metrics.root_mean_squared_log_error(yt, yp)), None
+
+
+_METRIC_SCORERS: dict[str, Callable[[Any, Any], tuple[float, str | None]]] = {
+    "accuracy": _score_accuracy,
+    "area_under_the_roc_curve": _score_roc_auc,
+    "log_loss": _score_binary_log_loss,
+    "multiclass_log_loss": _score_multiclass_log_loss,
+    "r2": _score_r2,
+    "mean_absolute_error": _score_mae,
+    "root_mean_squared_error": _score_rmse,
+    "root_mean_squared_logarithmic_error": _score_rmsle,
+}
+
+
+def score_holdout_submission(
+    metric: str,
+    answer_csv: Path,
+    submission_csv: Path,
+) -> tuple[float, int, str | None]:
+    """Score a holdout submission CSV against ``answer.csv`` for ``metric``."""
+    scorer = _METRIC_SCORERS.get(metric)
+    if scorer is None:
+        raise ImportSpecError(f"unsupported holdout metric: {metric!r}")
+
+    import pandas as pd
+
+    try:
+        y_true = pd.read_csv(answer_csv)
+    except (OSError, pd.errors.EmptyDataError, pd.errors.ParserError, ValueError) as exc:
+        raise ImportSpecError(f"{answer_csv}: failed to read CSV ({exc})") from None
+    try:
+        sub = pd.read_csv(submission_csv)
+    except (OSError, pd.errors.EmptyDataError, pd.errors.ParserError, ValueError) as exc:
+        raise ImportSpecError(f"{submission_csv}: failed to read CSV ({exc})") from None
+
+    if len(y_true) == 0 or y_true.shape[1] == 0:
+        raise ImportSpecError(f"{answer_csv}: empty holdout answers")
+    if len(y_true) != len(sub):
+        raise ImportSpecError(
+            f"row count mismatch: {answer_csv.name} has {len(y_true)} rows, "
+            f"{submission_csv.name} has {len(sub)} rows"
+        )
+
+    drop_cols = [c for c in sub.columns if c in _ID_COLUMNS and c not in y_true.columns]
+    if drop_cols:
+        sub = sub.drop(columns=drop_cols)
+    if sub.shape[1] == 0:
+        raise ImportSpecError(
+            f"{submission_csv}: no prediction columns remaining after dropping ID columns"
+        )
+
+    score, caveat = scorer(y_true, sub)
+    if not math.isfinite(score):
+        raise ImportSpecError(f"{metric}: non-finite score {score!r}")
+    return float(score), len(y_true), caveat
+
+
 def build_import_plan(
     run_dir: Path,
     *,
@@ -390,6 +740,7 @@ def build_import_plan(
     label: str | None = None,
     dataset_label: str | None = None,
     mle_star_repo: Path | None = None,
+    score_holdout: bool = True,
 ) -> ImportPlan:
     """Inspect source run + holdout metadata and return an immutable :class:`ImportPlan`."""
     repo_root = repo_root.resolve()
@@ -455,6 +806,27 @@ def build_import_plan(
             f"trajectory references {len(missing)} pipeline(s) missing on disk: {preview}{suffix}"
         )
 
+    holdout_score: HoldoutScore | None = None
+    if score_holdout and meta_path is not None:
+        answer_csv = meta_path.parent / "answer.csv"
+        submission_csv = source.run_dir / "ensemble" / "final" / "submission.csv"
+        if answer_csv.is_file() and submission_csv.is_file():
+            score, n_rows, caveat = score_holdout_submission(
+                metric_name, answer_csv, submission_csv
+            )
+            holdout_score = HoldoutScore(
+                score=score,
+                metric=metric_name,
+                n_rows=n_rows,
+                pipeline="final_solution" if "final_solution" in expected_modules else None,
+                scored_at=date.today().isoformat(),
+                note=(
+                    f"Scored ensemble/final/submission.csv against "
+                    f"eval/holdouts/{source.task_name}/answer.csv ({n_rows:,} rows)."
+                ),
+                final_note=caveat,
+            )
+
     dataset_exists = (dataset_dir / "dataset.toml").is_file()
     return ImportPlan(
         source=source,
@@ -467,6 +839,7 @@ def build_import_plan(
         copies=copies,
         expected_modules=expected_modules,
         dataset_exists=dataset_exists,
+        holdout_score=holdout_score,
     )
 
 
@@ -833,6 +1206,28 @@ def render_run_toml(plan: ImportPlan) -> str:
     )
 
 
+def render_test_scores_toml(hs: HoldoutScore) -> str:
+    """Render ``test_scores.toml`` using only keys accepted by ``registry``."""
+    if not math.isfinite(hs.score):
+        raise ImportSpecError(f"cannot render non-finite holdout score: {hs.score!r}")
+    lines = [
+        f"metric = {_toml_str(hs.metric)}",
+        f"scored_at = {hs.scored_at}",
+    ]
+    if hs.note is not None:
+        lines.append(f"note = {_toml_str(hs.note)}")
+    lines.extend([
+        "",
+        "[final]",
+        f"score = {hs.score!r}",
+    ])
+    if hs.pipeline is not None:
+        lines.append(f"pipeline = {_toml_str(hs.pipeline)}")
+    if hs.final_note is not None:
+        lines.append(f"note = {_toml_str(hs.final_note)}")
+    return "\n".join(lines) + "\n"
+
+
 def _atomic_write_text(path: Path, content: str, *, mode: int | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.parent / f".{path.name}.tmp.{os.getpid()}"
@@ -901,6 +1296,7 @@ def execute_import(
         and c.dst_rel.suffix == ".py"
     )
 
+    test_score = plan.holdout_score.score if plan.holdout_score is not None else None
     if dry_run:
         return ImportReport(
             dataset_dir=plan.dataset_dir,
@@ -909,6 +1305,7 @@ def execute_import(
             n_steps=len(plan.expected_modules),
             created_dataset_files=tuple(to_write_ds),
             warnings=tuple(warnings),
+            test_score=test_score,
         )
 
     rendered_ds: dict[str, tuple[str, int | None]] = {}
@@ -919,6 +1316,11 @@ def execute_import(
     if "DATA.md" in to_write_ds:
         rendered_ds["DATA.md"] = (render_data_md(plan.dataset), None)
     run_toml_text = render_run_toml(plan)
+    test_scores_text = (
+        render_test_scores_toml(plan.holdout_score)
+        if plan.holdout_score is not None
+        else None
+    )
 
     plan.dataset_dir.mkdir(parents=True, exist_ok=True)
     for fname, (content, mode) in rendered_ds.items():
@@ -937,6 +1339,8 @@ def execute_import(
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(fc.src, dst)
         (stage / "run.toml").write_text(run_toml_text, encoding="utf-8")
+        if test_scores_text is not None:
+            (stage / "test_scores.toml").write_text(test_scores_text, encoding="utf-8")
 
         if plan.run_dir.exists():
             backup = plan.dataset_dir / f".{plan.run_name}.bak.{os.getpid()}"
@@ -968,6 +1372,21 @@ def execute_import(
                 f"post-import validation failed: originals coverage {have}/{total} "
                 f"(expected {len(plan.expected_modules)})"
             )
+        if plan.holdout_score is not None:
+            if imported.test is None or imported.test.final is None:
+                raise ImportSpecError(
+                    f"post-import validation failed: registry did not load test_scores.toml "
+                    f"for {plan.run_name}"
+                )
+            if not math.isclose(
+                imported.test.final,
+                plan.holdout_score.score,
+                rel_tol=1e-9,
+            ):
+                raise ImportSpecError(
+                    f"post-import validation failed: registry test score {imported.test.final!r} "
+                    f"does not match computed {plan.holdout_score.score!r}"
+                )
 
         if backup is not None and backup.exists():
             shutil.rmtree(backup, ignore_errors=True)
@@ -978,6 +1397,7 @@ def execute_import(
             n_steps=len(imported.steps),
             created_dataset_files=tuple(to_write_ds),
             warnings=tuple(warnings),
+            test_score=test_score,
         )
     except Exception:
         if committed:
@@ -1043,6 +1463,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="skip dataset scaffolding and [prepare] checks for a pre-existing dataset",
     )
     ap.add_argument(
+        "--no-test-scores",
+        action="store_true",
+        help="skip holdout scoring and test_scores.toml generation",
+    )
+    ap.add_argument(
         "--dry-run",
         action="store_true",
         help="plan and validate without writing any files",
@@ -1062,6 +1487,7 @@ def main(argv: list[str] | None = None) -> int:
             label=args.label,
             dataset_label=args.dataset_label,
             mle_star_repo=args.mle_star_repo,
+            score_holdout=not args.no_test_scores,
         )
         report = execute_import(
             plan,
@@ -1080,9 +1506,14 @@ def main(argv: list[str] | None = None) -> int:
         if report.created_dataset_files
         else ""
     )
+    test_note = (
+        f", test {report.test_score:.6g}"
+        if report.test_score is not None
+        else ""
+    )
     print(
         f"{prefix}{report.run_dir}: {report.n_pipelines} pipelines, "
-        f"{report.n_steps} trajectory steps, {len(plan.copies)} files copied{ds_note}"
+        f"{report.n_steps} trajectory steps, {len(plan.copies)} files copied{ds_note}{test_note}"
     )
     for w in report.warnings:
         print(f"warning: {w}", file=sys.stderr)
