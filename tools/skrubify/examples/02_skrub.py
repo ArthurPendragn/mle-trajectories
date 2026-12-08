@@ -4,10 +4,31 @@ import numpy as np
 import pandas as pd
 import skrub
 import xgboost as xgb
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.impute import SimpleImputer
-from sklearn.model_selection import ShuffleSplit
+from sklearn.model_selection import ShuffleSplit, train_test_split
 
 INPUT_DIR = "./input"
+
+
+class GetXY(TransformerMixin, BaseEstimator):
+    """Carve an early-stopping eval set out of each fold's training rows."""
+
+    def __init__(self, test_size=0.2, random_state=42):
+        self.test_size = test_size
+        self.random_state = random_state
+
+    def fit(self, X, y):
+        return self
+
+    def fit_transform(self, X, y):
+        parts = train_test_split(
+            X, y, test_size=self.test_size, random_state=self.random_state
+        )
+        return dict(zip(("X", "X_val", "y", "y_val"), parts))
+
+    def transform(self, X):
+        return {"X": X, "X_val": None, "y": None, "y_val": None}
 
 with skrub.config_context(eager_data_ops=False):
     # 1. Load Data — record the CSV read as the first step of the plan. The original
@@ -69,9 +90,17 @@ with skrub.config_context(eager_data_ops=False):
         bearing=dy.skb.apply_func(np.arctan2, dx),
     ).drop(columns=["start_time"])
 
-    # 5. Model — same params as the original, minus early_stopping_rounds/eval_set:
-    #    a CV plan has no separate eval set to hand the booster, the splitter owns
-    #    validation.
+    # 5. Model — the original early-stopped on its scored validation split
+    #    (leaky). Keep early_stopping_rounds=50 and n_estimators=1500, and carve
+    #    an inner eval set out of each fold's training rows with GetXY +
+    #    fit_kwargs (guide section 7).
+    X_y = X_feat.skb.apply(
+        GetXY(test_size=0.2, random_state=42), y=y, no_wrap=True
+    )
+    X_fit = X_y["X"]
+    y_fit = X_y.get("y", y)
+    X_val, y_val = X_y["X_val"], X_y["y_val"]
+
     model = xgb.XGBRegressor(
         n_estimators=1500,
         learning_rate=0.05,
@@ -82,10 +111,15 @@ with skrub.config_context(eager_data_ops=False):
         tree_method="hist",
         objective="reg:squarederror",
         eval_metric="rmse",
+        early_stopping_rounds=50,
         random_state=42,
         n_jobs=-1,
     )
-    pred_raw = X_feat.skb.apply(model, y=y)
+    pred_raw = X_fit.skb.apply(
+        model,
+        y=y_fit,
+        fit_kwargs={"eval_set": [(X_val, y_val)], "verbose": False},
+    )
 
     # 6. The original clipped predictions at 0. Any arithmetic on a prediction node
     #    must be gated on the eval mode: in "fit" mode the node evaluates to the
