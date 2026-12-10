@@ -886,6 +886,457 @@ def _sparse_densify_check(source: str) -> list[tuple[str, str]]:
     return out
 
 
+_CATBOOST_CLASSES = frozenset({
+    "CatBoostClassifier", "CatBoostRegressor", "CatBoostRanker",
+})
+# Validated against catboost.core.ARRAY_TYPES at fit(), which has no tuple, so a
+# tuple fails there with or without a subclass. The string syntax is plain.
+_CATBOOST_ARRAY_PARAMS = frozenset({
+    "monotone_constraints", "feature_weights",
+    "first_feature_use_penalties", "per_object_feature_penalties",
+})
+_CATBOOST_METRIC_SEQ_PARAMS = frozenset({"custom_metric", "custom_loss"})
+# A user loss or metric object here has no plain spelling: only a subclass clones it.
+_CATBOOST_OBJECT_PARAMS = frozenset({"loss_function", "eval_metric"}) | _CATBOOST_METRIC_SEQ_PARAMS
+_SKRUB_CHOICES = frozenset({"choose_from", "choose_int", "choose_float", "choose_bool", "optional"})
+_FIT_METHODS = frozenset({"fit", "partial_fit", "fit_transform", "fit_predict"})
+_SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+
+
+class _CatBoostSource:
+    """Name resolution for `_catboost_clone_check`: which calls build CatBoost,
+    and what kind of value (list, tuple, dict, object, ...) each argument holds.
+
+    A kind is one of "scalar", "str", "tuple", "list" (also a set or a list
+    comprehension), "array", "dict", "object", "choice", "unknown". Names are
+    followed to their assignment in the enclosing scope, a function parameter
+    to the arguments at the function's call sites, `**params` to the dict it
+    names.
+    """
+
+    def __init__(self, tree: ast.Module):
+        self.tree = tree
+        self.parent: dict[ast.AST, ast.AST] = {}
+        for node in ast.walk(tree):
+            for child in ast.iter_child_nodes(node):
+                self.parent[child] = node
+        self.classdefs = {n.name: n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)}
+        self.funcdefs = {n.name: n for n in ast.walk(tree)
+                         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+        self._assigns: dict[ast.AST, dict[str, list[tuple[int, ast.AST | None]]]] = {}
+        self._external_calls: set[str] | None = None
+        # local name -> ("plain", CatBoost class) or ("subclass", class name)
+        self.callees: dict[str, tuple[str, str]] = {c: ("plain", c) for c in _CATBOOST_CLASSES}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                for a in node.names:
+                    if a.name in _CATBOOST_CLASSES:
+                        self.callees[a.asname or a.name] = ("plain", a.name)
+        for _ in range(5):  # subclasses and `K = Cls` aliases, through chains
+            before = dict(self.callees)
+            for name, cls in self.classdefs.items():
+                if any(self.callee(b) for b in cls.bases):
+                    self.callees[name] = ("subclass", name)
+            for node in ast.walk(tree):
+                if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                        and isinstance(node.targets[0], ast.Name)
+                        and isinstance(node.value, (ast.Name, ast.Attribute))):
+                    hit = self.callee(node.value)
+                    if hit:
+                        self.callees[node.targets[0].id] = hit
+            if self.callees == before:
+                break
+
+    def callee(self, func: ast.AST) -> tuple[str, str] | None:
+        if isinstance(func, ast.Name):
+            return self.callees.get(func.id)
+        if isinstance(func, ast.Attribute):
+            if func.attr in _CATBOOST_CLASSES:
+                return ("plain", func.attr)
+            hit = self.callees.get(func.attr)
+            return hit if hit and hit[0] == "subclass" else None
+        return None
+
+    def ancestors(self, node: ast.AST):
+        while node in self.parent:
+            node = self.parent[node]
+            yield node
+
+    def scope(self, node: ast.AST) -> ast.AST:
+        return next((a for a in self.ancestors(node) if isinstance(a, _SCOPES)), self.tree)
+
+    def fit_methods(self, cls: ast.ClassDef) -> set[str]:
+        """Methods of `cls` that run only during its fit: the fit family, plus
+        every method they reach through `self.<method>(...)` calls that is not
+        also called on some other receiver (`Outer().build()` is cloned)."""
+        methods = {m.name: m for m in cls.body
+                   if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))}
+        if self._external_calls is None:
+            self._external_calls = {
+                n.func.attr for n in ast.walk(self.tree)
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                and not (isinstance(n.func.value, ast.Name) and n.func.value.id == "self")}
+        reached = {name for name in methods if name in _FIT_METHODS}
+        todo = list(reached)
+        while todo:
+            for n in ast.walk(methods[todo.pop()]):
+                if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                        and isinstance(n.func.value, ast.Name) and n.func.value.id == "self"
+                        and n.func.attr in methods and n.func.attr not in reached
+                        and n.func.attr not in self._external_calls):
+                    reached.add(n.func.attr)
+                    todo.append(n.func.attr)
+        return reached
+
+    def inside_fit(self, node: ast.AST) -> bool:
+        """Built while another estimator fits: sklearn never clones that object."""
+        return any(isinstance(a, (ast.FunctionDef, ast.AsyncFunctionDef))
+                   and isinstance(self.parent.get(a), ast.ClassDef)
+                   and a.name in self.fit_methods(self.parent[a])
+                   for a in self.ancestors(node))
+
+    def returns(self, func: ast.AST) -> list[ast.AST | None]:
+        """The expressions `func` returns; a bare `return` or none returns None."""
+        out: list[ast.AST | None] = []
+        stack = list(func.body)
+        while stack:
+            node = stack.pop()
+            if isinstance(node, ast.Return):
+                out.append(node.value or ast.Constant(None))
+            stack.extend(c for c in ast.iter_child_nodes(node)
+                         if not isinstance(c, (*_SCOPES, ast.ClassDef)))
+        return out or [ast.Constant(None)]
+
+    def assigns(self, scope: ast.AST) -> dict[str, list[tuple[int, ast.AST | None]]]:
+        if scope in self._assigns:
+            return self._assigns[scope]
+        out: dict[str, list[tuple[int, ast.AST | None]]] = {}
+        stack = [scope.body] if isinstance(scope, ast.Lambda) else list(scope.body)
+        while stack:
+            node = stack.pop()
+            if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                for t in targets:
+                    if isinstance(t, ast.Name):
+                        out.setdefault(t.id, []).append((node.lineno, node.value))
+                    else:
+                        for n in ast.walk(t):
+                            if isinstance(n, ast.Name):
+                                out.setdefault(n.id, []).append((node.lineno, None))
+            elif isinstance(node, (ast.For, ast.AsyncFor)):
+                for n in ast.walk(node.target):
+                    if isinstance(n, ast.Name):
+                        out.setdefault(n.id, []).append((node.lineno, None))
+            for child in ast.iter_child_nodes(node):
+                if not isinstance(child, (*_SCOPES, ast.ClassDef)):
+                    stack.append(child)
+        self._assigns[scope] = out
+        return out
+
+    def name_values(self, name: ast.Name) -> list[ast.AST | None]:
+        """The expressions `name` may hold where it is used; None for unknown."""
+        scope = self.scope(name)
+        innermost = True
+        while True:
+            if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                a = scope.args
+                params = [p.arg for p in (*a.posonlyargs, *a.args, *a.kwonlyargs)]
+                if name.id in params:
+                    return self.param_values(scope, name.id)
+            elif isinstance(scope, ast.Lambda):
+                a = scope.args
+                if name.id in [p.arg for p in (*a.posonlyargs, *a.args, *a.kwonlyargs)]:
+                    return [None]
+            found = self.assigns(scope).get(name.id)
+            if found:
+                if innermost:
+                    found = [f for f in found if f[0] < name.lineno] or found
+                return [max(found, key=lambda f: f[0])[1]]
+            if scope is self.tree:
+                return [None]
+            scope = self.scope(scope)
+            innermost = False
+
+    def param_values(self, func: ast.AST, param: str) -> list[ast.AST | None]:
+        """What callers pass for `param`. Methods are not followed."""
+        if isinstance(self.parent.get(func), ast.ClassDef) or self.funcdefs.get(func.name) is not func:
+            return [None]
+        a = func.args
+        positional = [p.arg for p in (*a.posonlyargs, *a.args)]
+        out: list[ast.AST | None] = []
+        defaults = dict(zip(positional[len(positional) - len(a.defaults):], a.defaults))
+        defaults.update({p.arg: d for p, d in zip(a.kwonlyargs, a.kw_defaults) if d})
+        if param in defaults:
+            out.append(defaults[param])
+        for call in ast.walk(self.tree):
+            if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+                    and call.func.id == func.name):
+                continue
+            if any(isinstance(x, ast.Starred) for x in call.args) or any(
+                    k.arg is None for k in call.keywords):
+                out.append(None)
+            if param in positional and positional.index(param) < len(call.args):
+                out.append(call.args[positional.index(param)])
+            out.extend(k.value for k in call.keywords if k.arg == param)
+        return out or [None]
+
+    def kinds(self, node: ast.AST | None, depth: int = 0) -> set[tuple[str, int | None]]:
+        """(kind, literal length) pairs `node` may evaluate to."""
+        if node is None or depth > 8:
+            return {("unknown", None)}
+        if isinstance(node, ast.Constant):
+            return {("str" if isinstance(node.value, str) else "scalar", None)}
+        if isinstance(node, ast.JoinedStr):
+            return {("str", None)}
+        if isinstance(node, ast.UnaryOp) and isinstance(node.operand, ast.Constant):
+            return {("scalar", None)}
+        if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+            n = None if any(isinstance(e, ast.Starred) for e in node.elts) else len(node.elts)
+            return {("tuple" if isinstance(node, ast.Tuple) else "list", n)}
+        if isinstance(node, (ast.ListComp, ast.SetComp)):
+            return {("list", None)}
+        if isinstance(node, (ast.Dict, ast.DictComp)):
+            return {("dict", None)}
+        if isinstance(node, ast.IfExp):
+            return self.kinds(node.body, depth + 1) | self.kinds(node.orelse, depth + 1)
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mult)):
+            return {(k, None) for k, _ in self.kinds(node.left, depth + 1)}
+        if isinstance(node, ast.Name):
+            out: set[tuple[str, int | None]] = set()
+            for value in self.name_values(node):
+                out |= self.kinds(value, depth + 1)
+            return out
+        if isinstance(node, ast.Call):
+            f = node.func
+            if (isinstance(f, ast.Name) and f.id in self.funcdefs
+                    and f.id not in self.classdefs
+                    and not isinstance(self.parent.get(self.funcdefs[f.id]), ast.ClassDef)):
+                out = set()
+                for value in self.returns(self.funcdefs[f.id]):
+                    out |= self.kinds(value, depth + 1)
+                return out
+            return {(self._call_kind(node, depth), None)}
+        return {("unknown", None)}
+
+    def _call_kind(self, call: ast.Call, depth: int) -> str:
+        f = call.func
+        name = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ""
+        if name in _SKRUB_CHOICES:
+            return "choice"
+        if isinstance(f, ast.Name):
+            if name in ("list", "sorted", "set"):
+                return "list"
+            if name in ("tuple", "dict"):
+                return name
+            if name == "str":
+                return "str"
+            if name in ("int", "float", "bool", "round", "len", "abs", "min", "max", "sum"):
+                return "scalar"
+            if name in self.classdefs:
+                return "object"
+            return "object" if name.lstrip("_")[:1].isupper() else "unknown"
+        if isinstance(f, ast.Attribute):
+            if name in ("tolist", "to_list", "split"):
+                return "list"
+            if name == "to_numpy" or (name in ("array", "asarray", "arange")
+                                      and isinstance(f.value, ast.Name)
+                                      and f.value.id in ("np", "numpy")):
+                return "array"
+            if name == "copy":
+                kinds = {k for k, _ in self.kinds(f.value, depth + 1)}
+                return kinds.pop() if len(kinds) == 1 else "unknown"
+            return "object" if name.lstrip("_")[:1].isupper() else "unknown"
+        return "unknown"
+
+    def call_kwargs(self, call: ast.Call):
+        """(param, value node) pairs, with `**params` expanded where it resolves."""
+        for kw in call.keywords:
+            if kw.arg is not None:
+                yield kw.arg, kw.value
+            else:
+                yield from self._star(kw.value, 0)
+
+    def _star(self, node: ast.AST | None, depth: int):
+        if node is None or depth > 8:
+            return
+        if isinstance(node, ast.Name):
+            for value in self.name_values(node):
+                yield from self._star(value, depth + 1)
+        elif isinstance(node, ast.Dict):
+            for k, v in zip(node.keys, node.values):
+                if k is None:
+                    yield from self._star(v, depth + 1)
+                elif isinstance(k, ast.Constant) and isinstance(k.value, str):
+                    yield k.value, v
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+              and node.func.id == "dict"):
+            for kw in node.keywords:
+                if kw.arg is None:
+                    yield from self._star(kw.value, depth + 1)
+                else:
+                    yield kw.arg, kw.value
+
+
+def _catboost_fault(param: str, kind: str, n: int | None, *,
+                    subclass: bool) -> tuple[str, str] | None:
+    """(what fails, the fix) for one CatBoost argument, or None if it clones and fits.
+
+    `subclass` is True for a class that defines `__sklearn_clone__`, which
+    clones any value but does not change what `fit` accepts.
+    """
+    if kind == "choice":
+        return ("fails sklearn.base.clone(): a skrub choice inside a CatBoost "
+                "argument cannot be cloned, and neither a tuple nor a subclass "
+                "changes that",
+                "choose over whole estimators instead, e.g. skrub.choose_from("
+                "{\"d4\": CatBoostClassifier(depth=4, ...), \"d6\": "
+                "CatBoostClassifier(depth=6, ...)}, name=\"model\")")
+    if param in _CATBOOST_ARRAY_PARAMS:
+        if kind == "tuple":
+            return ("passes clone() but fails fit() with CatBoostError: "
+                    "catboost.core.ARRAY_TYPES has no tuple, and a subclass "
+                    "does not change that",
+                    "use CatBoost's string syntax, e.g. monotone_constraints=\"(1,-1)\" "
+                    "or feature_weights=\"0:1.0,1:2.0\"")
+        if not subclass and kind in ("list", "array", "dict"):
+            return ("fails sklearn.base.clone() because CatBoost.get_params() "
+                    "deep-copies it",
+                    "use CatBoost's string syntax, e.g. monotone_constraints=\"(1,-1)\" "
+                    "or feature_weights=\"0:1.0,1:2.0\"; use a __sklearn_clone__ "
+                    f"subclass only if the value has to stay a {kind}")
+        return None
+    if subclass:
+        return None
+    if param in _CATBOOST_METRIC_SEQ_PARAMS and kind in ("tuple", "list", "array"):
+        return ("fails sklearn.base.clone(): CatBoost turns any metric sequence, "
+                "a tuple included, back into a list",
+                f"pass a single metric string ({param}=\"AUC\"); several metrics "
+                "need a __sklearn_clone__ subclass")
+    if param in _CATBOOST_OBJECT_PARAMS and kind == "object":
+        return ("fails sklearn.base.clone() because CatBoost.get_params() "
+                "deep-copies the object",
+                "an object loss or metric has no plain spelling: use a "
+                "__sklearn_clone__ subclass")
+    if kind == "dict":
+        if param == "class_weights":
+            return ("fails sklearn.base.clone() because CatBoost.get_params() "
+                    "deep-copies dicts",
+                    "pass a positional tuple in class order, e.g. "
+                    "class_weights=(1.0, 2.0), which also fits string labels; use "
+                    "a __sklearn_clone__ subclass only if the mapping has to stay "
+                    "a dict")
+        return ("fails sklearn.base.clone() because CatBoost.get_params() "
+                "deep-copies dicts",
+                "this has no plain spelling: use a __sklearn_clone__ subclass")
+    if kind in ("list", "array"):
+        return ("fails sklearn.base.clone() because CatBoost.get_params() "
+                f"deep-copies a {kind}",
+                f"pass a tuple, e.g. {param}=(\"a\", \"b\") or "
+                f"{param}=tuple(cols)")
+    return None
+
+
+def _catboost_has_plain_spelling(param: str, kind: str, n: int | None) -> bool:
+    """Whether a value plain CatBoost cannot clone can be rewritten so it can."""
+    if kind == "object" or (kind == "dict" and param not in _CATBOOST_ARRAY_PARAMS):
+        return False
+    if param in _CATBOOST_METRIC_SEQ_PARAMS:
+        return n == 1
+    return True
+
+
+def _catboost_clone_check(source: str) -> list[tuple[str, str]]:
+    """Catch CatBoost constructor args that break clone()/fit(), and needless subclasses.
+
+    ``CatBoost.get_params()`` returns ``deepcopy(self._init_params)``, so plain
+    ``CatBoost*`` fails ``sklearn.base.clone()`` on any list, ndarray, dict or
+    object argument, and on a skrub choice. A ``tuple`` works for
+    ``cat_features``/``class_weights``/etc. and keeps the exact upstream class,
+    which stratum can cache (guide pitfall 15). The four ``ARRAY_TYPES``
+    params reject a tuple at ``fit()``, with or without a subclass, and need
+    CatBoost's string syntax. ``custom_metric``/``custom_loss`` sequences are
+    turned back into lists in ``__init__``. A ``__sklearn_clone__`` subclass is
+    flagged when plain CatBoost with the same arguments would clone and fit,
+    because stratum marks a class defined in the pipeline ``Uncacheable``.
+
+    Values are followed through names, factory parameters, ``**params``
+    dicts and import aliases. A constructor inside another estimator's
+    ``fit`` is skipped: sklearn clones the outer estimator, not that one.
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return []
+    src = _CatBoostSource(tree)
+
+    wrappers: dict[str, ast.ClassDef] = {}  # subclasses that only add __sklearn_clone__
+    cloning: set[str] = set()  # subclasses that define __sklearn_clone__ at all
+    for name, kind in src.callees.items():
+        if kind[0] != "subclass" or name != kind[1]:
+            continue
+        cls = src.classdefs[name]
+        methods = [m.name for m in cls.body
+                   if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        if "__sklearn_clone__" in methods:
+            cloning.add(name)
+            if methods == ["__sklearn_clone__"]:
+                wrappers[name] = cls
+
+    justified = dict.fromkeys(wrappers, False)  # plain fails with the same args
+    needed = dict.fromkeys(wrappers, False)  # ... and no rewrite makes plain work
+    out: list[tuple[str, str]] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        hit = src.callee(node.func)
+        if hit is None:
+            continue
+        cls_name = hit[1]
+        is_sub = hit[0] == "subclass" and cls_name in cloning
+        own = src.classdefs.get(cls_name) if hit[0] == "subclass" else None
+        if own is not None and own.lineno <= node.lineno <= (own.end_lineno or own.lineno):
+            continue
+        label = ast.unparse(node.func)
+        skipped = src.inside_fit(node)
+        for param, value in src.call_kwargs(node):
+            for kind, n in sorted(src.kinds(value), key=str):
+                if cls_name in justified and (
+                        kind == "unknown"
+                        or _catboost_fault(param, kind, n, subclass=False)):
+                    justified[cls_name] = True
+                    needed[cls_name] |= (kind == "unknown"
+                                         or not _catboost_has_plain_spelling(param, kind, n))
+                fault = _catboost_fault(param, kind, n, subclass=is_sub)
+                if fault is None or skipped:
+                    continue
+                why, fix = fault
+                shown = ast.unparse(value)
+                shown = shown if len(shown) <= 40 else shown[:37] + "..."
+                out.append((ERROR, f"line {value.lineno}: {label}({param}={shown}) "
+                            f"{why}; {fix} (guide pitfall 15)."))
+                break
+
+    for name, cls in wrappers.items():
+        if not justified[name]:
+            out.append((WARNING, f"line {cls.lineno}: {name} subclasses CatBoost only "
+                        "for __sklearn_clone__, but plain CatBoost clones and fits "
+                        "with the same arguments here. The subclass only makes "
+                        "stratum mark the estimator Uncacheable: use plain "
+                        "CatBoostClassifier / CatBoostRegressor / CatBoostRanker "
+                        "(guide pitfall 15)."))
+        elif not needed[name]:
+            # Not the "same arguments" claim above: plain needs the rewrite first.
+            out.append((WARNING, f"line {cls.lineno}: {name} subclasses CatBoost only "
+                        "for __sklearn_clone__, and every argument that needs it has "
+                        "a plain spelling: a tuple for a list (cat_features="
+                        "tuple(cat_cols)), CatBoost's string syntax for "
+                        "monotone_constraints / feature_weights, one metric string "
+                        "for custom_metric. Rewrite those and use plain CatBoost, "
+                        "which stratum can cache and a class defined in the "
+                        "pipeline cannot (guide pitfall 15)."))
+    return out
+
+
 # Calls that RUN the cross-validation. Anything here executes on import unless it
 # sits under the __main__ guard.
 SCORING_CALLS = ("make_grid_search", "make_randomized_search", "cross_validate")
@@ -992,6 +1443,7 @@ def _arg_checks(source: str) -> list[tuple[str, str]]:
     out += _dead_identity_check(source)
     out += _transformer_fit_kwargs_check(source)
     out += _sparse_densify_check(source)
+    out += _catboost_clone_check(source)
 
     for lineno, args in _calls(source, ".skb.concat"):
         if args.strip() and not args.lstrip().startswith("["):

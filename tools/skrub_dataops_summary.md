@@ -905,30 +905,73 @@ pipeline plan (i.e. the file defines `pred`, `DESCRIPTION`, `PARENT`).
     `mark_as_X`. In this project the CV is set centrally in `common.py`
     (`make_cv()` + `load_xy`); keep it fixed across the workspace — the harness
     records it and warns if a later pipeline's split differs.
-15. **CatBoost's sklearn wrapper has real `clone()`/param-substitution bugs.**
-    `sklearn.base.clone()` fails outright when `cat_features` or a bare
-    `learning_rate` is passed to the constructor (`RuntimeError: Cannot clone
-    object CatBoostClassifier(...), as the constructor either does not set or
-    modifies parameter <name>`) — reproduces even on a toy example; other
-    params (`depth`, `thread_count`, `random_state`, `verbose`,
-    `auto_class_weights`) clone fine. Fix with a `__sklearn_clone__` override
-    (honored by sklearn>=1.3), which bypasses the buggy default check:
+15. **Keep CatBoost plain and use `tuple` or `str` to avoid `clone()` failures.**
+    `CatBoost.get_params()` returns `deepcopy(self._init_params)`. During CV,
+    `sklearn.base.clone()` verifies every constructor parameter by object
+    identity (`param1 is param2`). Any mutable value (`list`, `dict`,
+    `np.ndarray`, an object) gets a fresh copy from `deepcopy` and raises
+    `RuntimeError: Cannot clone object CatBoostClassifier(...), as the
+    constructor either does not set or modifies parameter <name>`. How the list
+    was written does not matter: `cat_features=cat_cols` with
+    `cat_cols = [...]`, `list(...)`, `.tolist()`, a comprehension, or a
+    `**params` dict holding a list fails exactly like `cat_features=[...]`.
+    Convert at the call: `cat_features=tuple(cat_cols)`.
+
+    Use plain `CatBoostClassifier`, `CatBoostRegressor`, or `CatBoostRanker` by
+    default so stratum can cache the estimator in its lineage store and lower
+    the exact upstream class:
+    - **Scalar parameters** (`iterations`, `learning_rate`, `depth`, `rsm`,
+      `l2_leaf_reg`, `random_seed`, `thread_count`, `verbose`,
+      `auto_class_weights`) clone directly with no wrapper.
+    - **Feature and weight sequences** (`cat_features`, positional
+      `class_weights`, `class_names`, `ignored_features`, `text_features`,
+      `per_float_feature_quantization`): pass a `tuple` instead of a `list`,
+      for example `cat_features=("c1", "c2")` or `class_weights=(1.0, 2.0)`.
+      `deepcopy` returns a `tuple` of immutables unchanged by identity. A
+      positional `class_weights` tuple also fits string labels: its order is
+      the sorted label order (`classes_`), not the order labels first appear,
+      so `{"A": 1.0, "B": 20.0}` becomes `(1.0, 20.0)` and fits identically.
+    - **Four `ARRAY_TYPES` parameters reject `tuple` at `fit()` time**:
+      `monotone_constraints`, `feature_weights`, `first_feature_use_penalties`,
+      and `per_object_feature_penalties` validate against
+      `catboost.core.ARRAY_TYPES`, which omits `tuple`. Pass CatBoost's string
+      syntax instead, for example `monotone_constraints="(1,-1)"` or
+      `feature_weights="0:1.0,1:2.0"`. A subclass does not rescue the tuple:
+      it fails `fit()` the same way.
+    - **Single `custom_metric` or `custom_loss`**: pass a `str`, for example
+      `custom_metric="AUC"`. Do not pass a `tuple`, not even a one-item
+      `("AUC",)`, because `_CatBoostBase.__init__` converts any `Sequence` back
+      into a `list`. There is no comma-separated string form: `"AUC,Logloss"`
+      is rejected.
+    - **String `loss_function` and `eval_metric`** (`"Logloss"`, `"RMSE"`,
+      `"AUC"`) are scalars and clone directly.
+
+    Fall back to a `__sklearn_clone__` subclass **only** for an argument that
+    has no plain spelling after the tuple, the string syntax and a single
+    metric string have been tried:
+    - an object `loss_function` (a user class with `calc_ders_range`; give it a
+      string `eval_metric` such as `"Logloss"` as well, or `fit()` fails for
+      another reason) or an object `eval_metric`;
+    - a multi-item `custom_metric` or `custom_loss` sequence;
+    - `metadata={...}`, or a `class_weights` dict when the mapping itself has to
+      stay a dict (otherwise pass the positional tuple above).
+
+    Because a user-defined subclass lives outside the `catboost` package,
+    stratum marks it `Uncacheable` and skips reuse caching for it, so a
+    subclass whose arguments would also clone on plain CatBoost only costs
+    speed:
     ```python
     class CatBoostClassifierCloneable(CatBoostClassifier):
         def __sklearn_clone__(self):
-            return CatBoostClassifierCloneable(**self.get_params(deep=False))
+            return type(self)(**self.get_params(deep=False))
     ```
     Separately, embedding `skrub.choose_from([...], name=...)` directly as a
-    single CatBoost constructor kwarg (the normal pattern for HGB/sklearn
-    estimators) fails differently — `TypeError: Object of type Choice is not
-    JSON serializable`, raised during skrub's eager preview because its
-    per-param substitution also relies on CatBoost's non-standard
-    get/set_params. The `__sklearn_clone__` fix does **not** fix this second
-    issue. Instead, never embed `choose_from` as a single CatBoost param —
-    build fully-specified whole-estimator instances for every combination and
-    choose over the complete objects:
+    CatBoost constructor kwarg fails because `Choice` is mutable and not JSON
+    serializable inside CatBoost. Neither `tuple` nor `__sklearn_clone__` fixes
+    that. Build fully-specified whole-estimator instances and choose over the
+    complete objects:
     ```python
-    variants = {f"d{d}_lr{lr}": CatBoostClassifierCloneable(depth=d, learning_rate=lr, ...)
+    variants = {f"d{d}_lr{lr}": CatBoostClassifier(depth=d, learning_rate=lr, ...)
                 for d in (6, 8) for lr in (0.05, 0.15)}
     model = skrub.choose_from(variants, name="model")
     ```

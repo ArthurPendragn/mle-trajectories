@@ -152,7 +152,17 @@ Your job is a FAITHFUL TRANSLATION, not a redesign:
     op can express -- a torch loop, an internal ensemble, per-fold class
     weights -- never merely to split rows before `model.fit`. Needing to build
     the estimator inside `fit` to dodge CatBoost's cloning bug is not a reason
-    either: subclass with `__sklearn_clone__` as the guide shows.
+    either: use plain `CatBoostClassifier` / `CatBoostRegressor` /
+    `CatBoostRanker` with `tuple` instead of `list` for `cat_features` /
+    positional `class_weights` / `ignored_features` / `text_features` --
+    a list held in a variable counts too, so write `tuple(cat_cols)` --
+    and `str` syntax for a single `custom_metric` or for
+    `monotone_constraints` / `feature_weights` (a tuple fails `fit` there,
+    subclass or not). Subclass with `__sklearn_clone__` ONLY for an
+    argument with no plain spelling: an object `loss_function` or
+    `eval_metric`, a multi-item `custom_metric` / `custom_loss` sequence,
+    `metadata`, or a `class_weights` dict that has to stay a dict
+    (guide pitfall 15).
   - deleting `early_stopping_rounds` / `eval_set` / the LightGBM callbacks --
     the WORST option, and never acceptable. It trains the full `n_estimators`
     and shifts the score by far more than any tolerance (measured: 0.03 RMSE,
