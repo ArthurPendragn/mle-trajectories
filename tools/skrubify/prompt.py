@@ -130,7 +130,9 @@ Your job is a FAITHFUL TRANSLATION, not a redesign:
   transformer applied with `no_wrap=True` that splits the fold's OWN training
   rows and returns a dict, whose pieces are then handed to `fit_kwargs` as
   DataOps. Copy it from the guide, keeping the original's patience, `n_estimators` and
-  split fraction. It works for every booster, but each spells the patience its own
+  split fraction. Always assign `y_fit = X_y.get("y", y)` to a variable first
+  and pass `y=y_fit` to `.skb.apply(...)` rather than inlining
+  `y=X_y.get("y", y)`. It works for every booster, but each spells the patience its own
   way and getting it wrong fails at SCORING time, not build time:
   - CatBoost: `fit_kwargs={"eval_set": (X_val, y_val),
     "early_stopping_rounds": 50}`.
