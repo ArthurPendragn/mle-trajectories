@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { SESSION_COOKIE, decrypt } from "./session";
 import type { ActionsInfo, AnalysisStatus, CodeAnalysis, Corpus, Dashboard, Job, RunDetail, RuntimeProfile, SampleParams,
-  JobList, SamplePlan, SweepParams, SweepPlan, TreeData } from "./types";
+  JobList, PipelineCode, SamplePlan, SweepParams, SweepPlan, TreeData } from "./types";
 
 // Data access layer: the only place that talks to the Python API, and every
 // call re-checks the session (proxy.ts is only the optimistic first gate).
@@ -131,6 +131,14 @@ export async function getAnalysis(dataset: string, run: string, source: string,
   await verifySession();
   return orNull(apiGet<AnalysisStatus>(
     `${runPath(dataset, run)}/analysis/${encodeURIComponent(source)}${query(opts)}`));
+}
+
+/** One pipeline's original script beside its plan in ``source``, tokenized. */
+export async function getPipelineCode(dataset: string, run: string, source: string,
+                                      module: string): Promise<PipelineCode | null> {
+  await verifySession();
+  return orNull(apiGet<PipelineCode>(
+    `${runPath(dataset, run)}/pipeline-code/${encodeURIComponent(source)}/${encodeURIComponent(module)}`));
 }
 
 // --- actions -------------------------------------------------------------- //

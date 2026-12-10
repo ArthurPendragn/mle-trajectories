@@ -11,10 +11,12 @@ website/
     backend/            Python: the corpus registry + a JSON API (FastAPI)
         registry.py     reads dataset.toml / run.toml, derives everything else,
                         picks the source / runtime store a view uses
-        app.py          /api/corpus, /api/runs/<dataset>/<run>[/tree|/runtime/<store>|/analysis/<source>]
+        app.py          /api/corpus, /api/runs/<dataset>/<run>[/tree|/runtime/<store>|/analysis/<source>
+                        |/pipeline-code/<source>/<module>]
         tree.py         search tree (graphviz), from the lineage alone
         runtime_profile.py  per-pipeline and per-operator time, from a runtime store
         code_analysis.py    static code features of the original scripts (tools/code_stats)
+        source_code.py      one pipeline's original and plan, tokenized with Pygments
         worker.py       operator analysis of one run+source, in its own process
         jobs.py         starts workers, caches their results in website/.cache/
         actions.py      long-running actions (build sample, runtime sweep): builds
@@ -279,6 +281,11 @@ also cut at each estimator (keyed by the estimators upstream of them).
 rather than drawing a cycle, and was property-tested on the cached analyses:
 2242 random selections, diff pairs and expand states, with no cycle, no mixed
 pipeline set and no disconnected group.
+
+With exactly one pipeline ticked, the explorer is followed by that pipeline's
+original script and its plan in the selected source side by side (highlighted
+server-side with Pygments, scrolling in sync unless "sync scroll" is unticked);
+for the agent's own skrub plans it shows the one file.
 
 ## Actions
 

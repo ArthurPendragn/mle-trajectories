@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Explorer, type ExplorerHandle } from "./explorer/explorer";
+import { CodeCompare } from "./code-compare";
 import { fmtNum, fmtSecs, shortCommit } from "@/lib/format";
 import type { AnalysisData, AnalysisStatus, OpStats, TreeData } from "@/lib/types";
 
@@ -261,6 +262,9 @@ export function RunAnalysis({ dataset, run, source, noSourceReason, tree, initia
               )}
               <Explorer ref={explorer} data={data.merged}
                         onSelect={(names) => setSelected(new Set(names))} />
+              {selected.size === 1 && (
+                <CodeCompare dataset={dataset} run={run} source={source} module={[...selected][0]} />
+              )}
             </>
           )}
       </section>

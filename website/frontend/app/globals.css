@@ -11,6 +11,8 @@
   --best: #eef5ee;
   --badge: #f0f0ee;
   --canvas: #ffffff;           /* graph canvases: node fills are light */
+  --tok-kw: #a626a4; --tok-str: #2f7d32; --tok-com: #6e6e73; --tok-num: #985700;
+  --tok-fn: #2f62d6; --tok-cls: #8a5d00; --tok-bi: #0a6f9e; --tok-dec: #a626a4; --tok-op: #697080;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   color-scheme: light;
@@ -31,6 +33,8 @@
     --best: #1f2b22;
     --badge: #2a2a2f;
     --canvas: #e9ebee;
+    --tok-kw: #c678dd; --tok-str: #98c379; --tok-com: #7f848e; --tok-num: #d19a66;
+    --tok-fn: #61afef; --tok-cls: #e5c07b; --tok-bi: #56b6c2; --tok-dec: #c678dd; --tok-op: #abb2bf;
     color-scheme: dark;
   }
 }
@@ -48,6 +52,8 @@
   --best: #1f2b22;
   --badge: #2a2a2f;
   --canvas: #e9ebee;
+  --tok-kw: #c678dd; --tok-str: #98c379; --tok-com: #7f848e; --tok-num: #d19a66;
+  --tok-fn: #61afef; --tok-cls: #e5c07b; --tok-bi: #56b6c2; --tok-dec: #c678dd; --tok-op: #abb2bf;
   color-scheme: dark;
 }
 
@@ -330,3 +336,22 @@ table.dash-heat td.heat { text-align: center; border-radius: 3px; font-variant-n
 table.dash-heat thead th { vertical-align: bottom; font-size: 11px; line-height: 1.2; }
 table.dash-heat th.vert { height: 170px; padding: 0 0 4px; }
 table.dash-heat th.vert span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; display: inline-block; }
+
+/* one pipeline's code: original beside its plan (components/code-compare.tsx) */
+.code-compare { margin-top: 16px; }
+.code-panes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.code-pane { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; min-width: 0; overflow: hidden; }
+.code-pane-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 4px 10px; border-bottom: 1px solid var(--border); font-size: 12px; }
+.code-none { margin: 8px 10px; }
+.code-body { max-height: 70vh; overflow: auto; font: 12px/1.45 var(--mono); white-space: pre; }
+.code-line { display: flex; width: max-content; min-width: 100%; }
+.code-line .ln { position: sticky; left: 0; flex: none; width: 4.5ch; padding-right: 1ch; margin-right: 1ch; text-align: right; color: var(--muted); background: var(--surface); border-right: 1px solid var(--border); user-select: none; }
+.tok-kw { color: var(--tok-kw); }
+.tok-str { color: var(--tok-str); }
+.tok-com { color: var(--tok-com); font-style: italic; }
+.tok-num { color: var(--tok-num); }
+.tok-fn { color: var(--tok-fn); }
+.tok-cls { color: var(--tok-cls); }
+.tok-bi { color: var(--tok-bi); }
+.tok-dec { color: var(--tok-dec); }
+.tok-op { color: var(--tok-op); }

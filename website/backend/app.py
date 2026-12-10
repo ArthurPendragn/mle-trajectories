@@ -23,6 +23,7 @@ from .code_analysis import run_code, run_dashboard, warm
 from .registry import (REPO_ROOT, Dataset, Metric, Run, RuntimeStore, Source, StepInfo,
                        TestScores, corpus_counts, current_stratum_commit, find_run, load_corpus)
 from .runtime_profile import build_profile
+from .source_code import pipeline_code
 from .tree import build_tree
 
 @asynccontextmanager
@@ -249,6 +250,17 @@ def run_analysis(dataset: str, run: str, source: str, start: bool = False,
         return Response(body, media_type="application/json")
     return Response(json.dumps({k: v for k, v in st.items() if k != "path"}),
                     media_type="application/json")
+
+
+@app.get("/api/runs/{dataset}/{run}/pipeline-code/{source}/{module}")
+def run_pipeline_code(dataset: str, run: str, source: str, module: str) -> dict:
+    """One pipeline's original script and its plan in ``source``, tokenized for
+    highlighting. ``module`` is only a key into the source's files."""
+    r = _find_run(dataset, run)
+    src = _source_or_404(r, source)
+    if module not in src.files:
+        raise HTTPException(404, f"source {source!r} of run {r.id} has no pipeline {module!r}")
+    return pipeline_code(r, src, module)
 
 
 # --------------------------------------------------------------------------- #

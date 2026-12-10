@@ -360,3 +360,11 @@ export type DashRun = {
 };
 
 export type Dashboard = { runs: DashRun[]; skipped: { id: string; agent: string | null; reason: string }[] };
+
+// --- one pipeline's code, original beside its plan (backend/source_code.py) - //
+export type TokenCat = "kw" | "str" | "com" | "num" | "fn" | "cls" | "bi" | "dec" | "op";
+export type CodeToken = [TokenCat | "", string];
+// lines null: the run has no file for this module
+export type CodePane = { title: string; file: string | null; lines: CodeToken[][] | null };
+// one pane when the source is the agent's own skrub plans, else [original, plan]
+export type PipelineCode = { module: string; panes: CodePane[] };

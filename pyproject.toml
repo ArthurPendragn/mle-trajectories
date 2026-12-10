@@ -54,5 +54,6 @@ gcsfs = { git = "https://github.com/fsspec/gcsfs", rev = "9290d6f242eeb3e9d6b539
 [dependency-groups]
 website = [
     "fastapi>=0.115",
+    "pygments>=2.17",
     "uvicorn>=0.30",
 ]
